@@ -1,0 +1,2483 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Halal in Japan — scan a barcode or photograph an ingredient label to see whether a product in Japan is halal certified, clear, doubtful, or haram. Build a halal meal from what's on the shelf." />
+    <link rel="icon" href="data:," />
+    <title>Halal in Japan</title>
+    <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f7f7f2;
+        --surface: #ffffff;
+        --surface-alt: #eef0e8;
+        --text: #18211b;
+        --dim: #5a665c;
+        --faint: #8a958b;
+        --border: #e2e6d8;
+        --border-strong: #ccd2bf;
+        --accent: #14532d;
+        --accent-strong: #0d3d20;
+        --accent-soft: #e6f0e8;
+        --on-accent: #ffffff;
+        --logo: #0e8a5f;
+        --clean: #067647;
+        --clean-bg: #ecfdf3;
+        --doubtful: #b54708;
+        --doubtful-bg: #fffaeb;
+        --meat: #9a3412;
+        --meat-bg: #fdf0e6;
+        --haram: #b42318;
+        --haram-bg: #fdf0ef;
+        --unknown: #5a665c;
+        --unknown-bg: #eef0e8;
+        --radius: 16px;
+        --radius-sm: 12px;
+        --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, "Times New Roman", serif;
+        --shadow-card: 0 1px 2px rgb(24 33 27 / 0.04), 0 8px 24px rgb(24 33 27 / 0.05);
+        --shadow-hero: 0 12px 32px rgb(11 53 32 / 0.25);
+        --hero-sub: #d9ebdc;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e130f;
+          --surface: #171e18;
+          --surface-alt: #20281f;
+          --text: #eef2ec;
+          --dim: #a3b1a4;
+          --faint: #77877a;
+          --border: #2b362c;
+          --border-strong: #3a4a3c;
+          --accent: #3ea873;
+          --accent-strong: #57bd85;
+          --accent-soft: #1d2f22;
+          --on-accent: #08130b;
+          --logo: #34d399;
+          --clean: #6ce9a6;
+          --clean-bg: #123324;
+          --doubtful: #fec84b;
+          --doubtful-bg: #3a2d12;
+          --meat: #ffb38a;
+          --meat-bg: #3a2415;
+          --haram: #fda29b;
+          --haram-bg: #3a1d1a;
+          --unknown: #a3b1a4;
+          --unknown-bg: #20281f;
+          --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+          --shadow-hero: 0 8px 28px rgb(0 0 0 / 0.45);
+          --hero-sub: #b9d2bf;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+        padding-bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        -webkit-tap-highlight-color: transparent;
+      }
+      button, select, input, textarea { font-family: inherit; }
+      button { cursor: pointer; }
+      a { color: var(--accent); }
+      @media (prefers-color-scheme: dark) { a { color: var(--accent-strong); } }
+      .serif { font-family: var(--serif); }
+      [hidden] { display: none !important; }
+
+      .wrap { max-width: 36rem; margin: 0 auto; padding: 0 16px; }
+
+      /* ---------- Page headers ---------- */
+      .page-head { display: flex; align-items: center; gap: 11px; padding: 20px 2px 4px; }
+      .page-head .logo-mark { flex: none; color: var(--logo); display: block; }
+      .page-head h1, .page-head .ph-title { font-family: var(--serif); font-size: 25px; font-weight: 700; line-height: 1.1; margin: 0; letter-spacing: -0.01em; }
+      .page-sub { color: var(--dim); font-size: 14.5px; margin: 8px 2px 0; line-height: 1.55; }
+
+      /* ---------- Cards & buttons ---------- */
+      .card {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); box-shadow: var(--shadow-card);
+        padding: 20px; margin-top: 16px;
+      }
+      .card h2 { font-family: var(--serif); margin: 0 0 4px; font-size: 21px; font-weight: 700; line-height: 1.2; }
+      .card .sub { color: var(--dim); font-size: 14.5px; margin: 0 0 14px; line-height: 1.55; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+        border: none; border-radius: 999px; font-weight: 700; font-size: 16px;
+        padding: 12px 22px; min-height: 56px; text-decoration: none; text-align: center;
+      }
+      .btn-primary { background: var(--accent); color: var(--on-accent); }
+      .btn-white { background: #ffffff; color: #0d3d20; }
+      .btn-outline {
+        background: var(--surface); color: var(--accent); border: 1.5px solid var(--border-strong);
+      }
+      @media (prefers-color-scheme: dark) { .btn-outline { color: var(--accent-strong); } }
+      .btn-hero-outline { background: transparent; color: #ffffff; border: 1.5px solid rgb(255 255 255 / 0.65); }
+      .btn-block { width: 100%; }
+      .btn-sm { min-height: 44px; padding: 8px 18px; font-size: 14.5px; }
+      .btn[disabled] { opacity: 0.5; cursor: default; }
+      .btn-verdict { color: #ffffff; }
+      @media (prefers-color-scheme: dark) { .btn-verdict { color: #10160f; } }
+      .text-btn {
+        background: none; border: none; color: var(--accent); font-weight: 700; font-size: 15px;
+        padding: 10px 6px; min-height: 44px; text-decoration: underline; text-underline-offset: 3px;
+      }
+      @media (prefers-color-scheme: dark) { .text-btn { color: var(--accent-strong); } }
+      .back-btn {
+        display: inline-flex; align-items: center; gap: 6px;
+        border: 1px solid var(--border); background: var(--surface); color: var(--accent);
+        border-radius: 999px; padding: 8px 16px; font-weight: 700; font-size: 14.5px;
+        box-shadow: var(--shadow-card); min-height: 40px; margin-top: 16px;
+      }
+      @media (prefers-color-scheme: dark) { .back-btn { color: var(--accent-strong); } }
+
+      .row { display: flex; gap: 10px; }
+      .row > * { flex: 1; }
+      .field {
+        width: 100%; border: 1.5px solid var(--border-strong); border-radius: var(--radius-sm);
+        background: var(--surface); color: var(--text);
+        padding: 11px 14px; font-size: 16.5px; font-weight: 600; min-height: 52px;
+      }
+      .field:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+      textarea.field { min-height: 120px; resize: vertical; font-weight: 500; font-size: 15px; line-height: 1.55; }
+      label.flabel { display: block; font-size: 15px; font-weight: 700; margin: 0 0 8px; }
+      .hint { font-size: 13.5px; color: var(--dim); margin-top: 8px; line-height: 1.5; }
+      .status-line { font-size: 14px; font-weight: 700; color: var(--accent); min-height: 0; margin-top: 10px; }
+      .status-line:empty { margin-top: 0; }
+      .status-line.err, .err-text { color: var(--haram); font-size: 14px; font-weight: 700; margin-top: 10px; }
+      .divider {
+        display: flex; align-items: center; gap: 12px; margin: 20px 0 4px;
+        color: var(--faint); font-size: 12px; font-weight: 800; letter-spacing: 0.08em;
+      }
+      .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+
+      .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 4px; }
+      .chip {
+        border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--dim);
+        border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 13.5px; min-height: 38px;
+      }
+      .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+      /* ---------- Hero ---------- */
+      .hero {
+        margin-top: 14px; border-radius: var(--radius);
+        background: linear-gradient(150deg, #14532d 0%, #0d3d20 78%);
+        color: #fff; padding: 24px 20px 22px; box-shadow: var(--shadow-hero);
+      }
+      @media (prefers-color-scheme: dark) { .hero { background: linear-gradient(150deg, #175c33 0%, #0c2e1a 78%); } }
+      .hero-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: rgb(255 255 255 / 0.16); color: #fff;
+        border-radius: 999px; padding: 5px 12px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.07em;
+      }
+      .hero h1 { font-family: var(--serif); margin: 14px 0 0; font-size: 32px; font-weight: 700; line-height: 1.12; }
+      .hero p { margin: 10px 0 18px; color: var(--hero-sub); font-size: 15px; line-height: 1.6; }
+      .hero .btn + .btn { margin-top: 10px; }
+      .hero-foot { margin: 14px 0 0; font-size: 12.5px; color: var(--hero-sub); line-height: 1.55; }
+
+      .tip-card {
+        display: flex; gap: 10px; align-items: flex-start;
+        background: var(--accent-soft); border-radius: var(--radius);
+        padding: 14px 16px; margin-top: 16px; font-size: 14px; line-height: 1.55;
+      }
+      .tip-card .grow { flex: 1; }
+      .tip-close {
+        flex: none; background: none; border: none; color: var(--dim);
+        width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      }
+
+      /* ---------- Verdicts ---------- */
+      .verdict-banner {
+        display: flex; align-items: center; gap: 14px;
+        border-radius: var(--radius-sm); padding: 16px; margin-bottom: 16px;
+      }
+      .verdict-banner .medal {
+        flex: none; width: 48px; height: 48px; border-radius: 50%;
+        background: #ffffff; display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 1px 4px rgb(0 0 0 / 0.14);
+      }
+      .verdict-banner .vlabel { font-family: var(--serif); font-size: 24px; font-weight: 700; line-height: 1.15; display: block; }
+      .verdict-banner .vshort { font-size: 14px; font-weight: 600; color: var(--dim); margin-top: 2px; display: block; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
+        padding: 4px 11px; font-size: 12.5px; font-weight: 800; white-space: nowrap;
+      }
+      .pill-lg { font-size: 13.5px; padding: 6px 14px; }
+      .hit-group { margin-top: 18px; }
+      .hit-group h3 { margin: 0 0 8px; font-size: 13px; font-weight: 800; letter-spacing: 0.05em; }
+      .hit { background: var(--surface-alt); border-radius: var(--radius-sm); padding: 11px 14px; margin-bottom: 8px; }
+      .hit .term { font-weight: 800; font-size: 15.5px; }
+      .hit .matched { font-size: 13.5px; color: var(--dim); margin-top: 1px; }
+      .guidance { font-size: 15px; line-height: 1.6; margin: 0; padding: 14px 16px; border-radius: var(--radius-sm); }
+      .ingredients-box {
+        background: var(--surface-alt); border-radius: var(--radius-sm);
+        padding: 13px 15px; font-size: 14px; line-height: 1.65; white-space: pre-wrap; word-break: break-word;
+        max-height: 260px; overflow-y: auto; margin-top: 8px;
+      }
+      details.ing-details { margin-top: 16px; }
+      details.ing-details summary {
+        cursor: pointer; font-weight: 700; font-size: 14.5px; color: var(--accent); min-height: 40px;
+        display: flex; align-items: center; list-style: none;
+      }
+      @media (prefers-color-scheme: dark) { details.ing-details summary { color: var(--accent-strong); } }
+      details.ing-details summary::-webkit-details-marker { display: none; }
+      .product-head { display: flex; gap: 14px; align-items: flex-start; }
+      .product-head img, .product-ph {
+        width: 96px; height: 96px; object-fit: contain; border-radius: var(--radius-sm);
+        background: #fff; border: 1px solid var(--border); flex: none;
+      }
+      .product-ph { display: flex; align-items: center; justify-content: center; color: var(--faint); background: var(--surface-alt); }
+      .product-head .pname { font-family: var(--serif); font-size: 21px; font-weight: 700; line-height: 1.25; margin: 0; }
+      .product-head .pbrand { color: var(--dim); font-weight: 700; font-size: 14.5px; margin-top: 3px; }
+      .meta-line { color: var(--faint); font-size: 13px; font-weight: 600; margin-top: 5px; line-height: 1.5; }
+      .cert-line { font-size: 14px; margin-top: 10px; line-height: 1.55; }
+      .source-note { font-size: 13.5px; color: var(--dim); margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; line-height: 1.6; }
+
+      /* ---------- Guide ---------- */
+      .step { display: flex; gap: 14px; margin-top: 18px; }
+      .step:first-of-type { margin-top: 8px; }
+      .step .n {
+        flex: none; width: 36px; height: 36px; border-radius: 50%;
+        background: var(--accent-soft); color: var(--accent);
+        display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 17px;
+      }
+      @media (prefers-color-scheme: dark) { .step .n { color: var(--accent-strong); } }
+      .step .st { font-weight: 800; font-size: 16px; }
+      .step .sb { color: var(--dim); font-size: 14.5px; margin-top: 2px; line-height: 1.55; }
+      .legend-item { display: flex; gap: 12px; margin-top: 16px; }
+      .legend-item .medal {
+        flex: none; width: 38px; height: 38px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .legend-item .lt { font-family: var(--serif); font-weight: 700; font-size: 16px; }
+      .legend-item .lb { color: var(--dim); font-size: 14px; line-height: 1.55; margin-top: 1px; display: block; }
+
+      .spinner {
+        width: 44px; height: 44px; border-radius: 50%; margin: 6px auto 14px;
+        border: 4px solid var(--accent-soft); border-top-color: var(--accent);
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .loading-box { text-align: center; padding: 34px 20px; }
+      .loading-box .lt { font-family: var(--serif); font-weight: 700; font-size: 19px; }
+      .loading-box .ls { color: var(--dim); font-size: 14px; margin-top: 4px; }
+
+      /* ---------- Bottom nav ---------- */
+      .bottomnav {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+        background: color-mix(in srgb, var(--surface) 94%, transparent);
+        backdrop-filter: blur(10px);
+        border-top: 1px solid var(--border);
+        padding: 8px 10px calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        display: flex; gap: 4px;
+      }
+      .nav-btn {
+        flex: 1; background: none; border: none; padding: 0;
+        display: flex; align-items: center; justify-content: center; min-height: 52px;
+      }
+      .nav-pill {
+        position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
+        padding: 6px 16px; border-radius: 999px; color: var(--dim);
+        font-size: 11.5px; font-weight: 800;
+      }
+      .nav-btn[aria-selected="true"] .nav-pill { background: var(--accent-soft); color: var(--accent); }
+      @media (prefers-color-scheme: dark) { .nav-btn[aria-selected="true"] .nav-pill { color: var(--accent-strong); } }
+      .nav-badge {
+        position: absolute; top: -4px; right: 2px;
+        min-width: 20px; height: 20px; border-radius: 999px; padding: 0 5px;
+        background: var(--accent); color: var(--on-accent);
+        font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+        border: 2px solid var(--surface);
+      }
+
+      /* ---------- History ---------- */
+      .history-row {
+        display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+        background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+        padding: 12px 14px; margin-top: 10px; color: var(--text); box-shadow: var(--shadow-card);
+      }
+      .history-row .hicon {
+        flex: none; width: 44px; height: 44px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .history-row .hname { font-weight: 800; font-size: 15.5px; line-height: 1.3; }
+      .history-row .hsub { font-size: 13px; color: var(--dim); font-weight: 600; margin-top: 1px; }
+      .history-row .hdate { flex: none; color: var(--faint); font-size: 13px; font-weight: 700; }
+      .empty-state { text-align: center; padding: 30px 16px 22px; }
+      .empty-state .eicon {
+        width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 14px;
+        background: var(--surface-alt); color: var(--faint);
+        display: flex; align-items: center; justify-content: center;
+      }
+      .empty-state h3 { font-family: var(--serif); margin: 0 0 6px; font-size: 20px; }
+      .empty-state p { color: var(--dim); font-size: 14.5px; margin: 0 auto 18px; max-width: 34ch; line-height: 1.55; }
+
+      /* ---------- Meal ---------- */
+      .settings-label { font-size: 15px; font-weight: 800; margin: 18px 0 6px; }
+      .settings-label:first-child { margin-top: 0; }
+      .yen-wrap { position: relative; }
+      .yen-wrap .yen-sign {
+        position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+        font-weight: 800; color: var(--dim); font-size: 16.5px; pointer-events: none;
+      }
+      .yen-wrap .field { padding-left: 32px; }
+      .mode-note { color: var(--dim); font-size: 14px; line-height: 1.6; margin: 10px 0 0; }
+      .mini-select {
+        border: 1.5px solid var(--border-strong); border-radius: 999px; background: var(--surface);
+        color: var(--text); font-weight: 700; font-size: 13.5px; padding: 6px 10px; min-height: 38px;
+      }
+      .price-input {
+        border: 1.5px solid var(--border-strong); border-radius: 999px; background: var(--surface);
+        color: var(--text); font-weight: 700; font-size: 14px; padding: 6px 12px; min-height: 38px; width: 104px;
+      }
+      .basket-row {
+        border: 1px solid var(--border); border-radius: var(--radius-sm);
+        padding: 13px 14px; margin-top: 10px; background: var(--surface);
+      }
+      .basket-row .bname { font-weight: 800; font-size: 15.5px; line-height: 1.3; }
+      .basket-row .btaste { font-size: 13px; color: var(--dim); margin-top: 2px; }
+      .basket-row .bexcl { font-size: 13px; font-weight: 700; color: var(--doubtful); margin-top: 6px; line-height: 1.5; }
+      .basket-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+      .remove-btn {
+        margin-left: auto; background: none; border: none; color: var(--haram);
+        font-weight: 800; font-size: 13.5px; min-height: 38px; padding: 6px 8px;
+      }
+      .warn-box {
+        border-radius: var(--radius-sm); padding: 12px 14px; font-size: 14px; line-height: 1.55;
+        background: var(--doubtful-bg); color: var(--doubtful); font-weight: 600; margin-top: 12px;
+      }
+      .plan-total { font-family: var(--serif); font-size: 19px; font-weight: 700; margin: 4px 0 0; }
+      .dish-steps { margin: 10px 0 0; padding-left: 22px; font-size: 15px; line-height: 1.65; }
+      .dish-steps li { margin-top: 6px; }
+      .plan-item {
+        display: flex; justify-content: space-between; gap: 12px;
+        padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 15px;
+      }
+      .plan-item:last-child { border-bottom: none; }
+      .plan-item .pin { font-weight: 700; }
+      .plan-item .pip { font-weight: 800; white-space: nowrap; }
+      .plan-item .pit { display: block; font-weight: 500; font-size: 13px; color: var(--dim); margin-top: 1px; }
+      .slot-missing { padding: 12px 0; border-bottom: 1px solid var(--border); }
+      .slot-missing .sm-t { font-weight: 800; font-size: 15px; }
+      .slot-missing .sm-h { color: var(--dim); font-size: 14px; margin-top: 3px; line-height: 1.55; }
+      .leftout-item { font-size: 14.5px; padding: 9px 0; border-bottom: 1px solid var(--border); line-height: 1.55; }
+      .leftout-item:last-child { border-bottom: none; }
+      .leftout-item .lr { color: var(--dim); display: block; font-size: 13.5px; margin-top: 1px; }
+
+      /* ---------- Sources ---------- */
+      .db-big { font-family: var(--serif); font-size: 40px; font-weight: 700; line-height: 1; }
+      .db-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }
+      .db-row:last-of-type { border-bottom: none; }
+      .db-row .dbn { font-weight: 800; }
+      .avatar {
+        flex: none; width: 48px; height: 48px; border-radius: 50%;
+        background: var(--accent-soft); color: var(--accent);
+        display: flex; align-items: center; justify-content: center;
+        font-family: var(--serif); font-weight: 700; font-size: 17px;
+      }
+      @media (prefers-color-scheme: dark) { .avatar { color: var(--accent-strong); } }
+      .cert-card h3 { font-family: var(--serif); margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
+      .cert-card .ckind { font-size: 13px; color: var(--dim); font-weight: 700; margin-top: 2px; }
+      .cert-card .rec { font-size: 14.5px; margin-top: 10px; line-height: 1.55; font-weight: 700; }
+      .cert-card .notes { font-size: 14.5px; color: var(--dim); margin-top: 6px; line-height: 1.6; }
+      .rating-recognised { background: var(--clean-bg); color: var(--clean); }
+      .rating-established { background: var(--accent-soft); color: var(--accent); }
+      @media (prefers-color-scheme: dark) { .rating-established { color: var(--accent-strong); } }
+      .rating-limited { background: var(--doubtful-bg); color: var(--doubtful); }
+      .info-box {
+        background: var(--accent-soft); border-radius: var(--radius);
+        padding: 16px; margin-top: 16px; font-size: 14.5px; line-height: 1.6;
+      }
+      .product-item {
+        display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+        background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+        padding: 12px 14px; margin-top: 10px; color: var(--text); box-shadow: var(--shadow-card);
+      }
+      .product-item .rname { font-weight: 800; font-size: 15.5px; line-height: 1.3; }
+      .product-item .rsub { font-size: 13px; color: var(--dim); font-weight: 600; margin-top: 1px; }
+      .grow { flex: 1; min-width: 0; }
+      .empty-note { color: var(--dim); font-size: 14.5px; padding: 14px 2px 2px; text-align: center; }
+
+      /* ---------- Overlays (scanner / label photo) ---------- */
+      .overlay {
+        position: fixed; inset: 0; z-index: 60; background: #060a07;
+        display: flex; flex-direction: column; color: #fff;
+      }
+      .overlay[hidden] { display: none; }
+      .overlay-top { padding: max(env(safe-area-inset-top, 0px), 14px) 16px 10px; }
+      .overlay-top-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+      .overlay-title { font-family: var(--serif); font-weight: 700; font-size: 20px; }
+      .overlay-sub { color: #b9d2bf; font-size: 13.5px; margin-top: 3px; line-height: 1.5; }
+      .overlay-close {
+        flex: none; background: rgb(255 255 255 / 0.14); color: #fff; border: none; border-radius: 999px;
+        width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;
+      }
+      .scanner-stage { position: relative; flex: 1; overflow: hidden; }
+      .scanner-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .viewfinder {
+        position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: min(78vw, 340px); height: min(52vw, 220px);
+      }
+      .viewfinder .corner { position: absolute; width: 34px; height: 34px; border: 4px solid #fff; }
+      .corner.tl { left: 0; top: 0; border-right: none; border-bottom: none; border-radius: 10px 0 0 0; }
+      .corner.tr { right: 0; top: 0; border-left: none; border-bottom: none; border-radius: 0 10px 0 0; }
+      .corner.bl { left: 0; bottom: 0; border-right: none; border-top: none; border-radius: 0 0 0 10px; }
+      .corner.br { right: 0; bottom: 0; border-left: none; border-top: none; border-radius: 0 0 10px 0; }
+      .scan-line {
+        position: absolute; left: 6%; right: 6%; height: 3px; border-radius: 2px;
+        background: #ef4444; box-shadow: 0 0 12px #ef4444;
+        animation: scanline 2.4s ease-in-out infinite;
+      }
+      @keyframes scanline { 0%, 100% { top: 8%; } 50% { top: 88%; } }
+      .overlay-bottom { padding: 14px 20px calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+      .overlay-hint { color: #d9ebdc; text-align: center; font-size: 14.5px; font-weight: 600; margin: 0 0 12px; line-height: 1.5; }
+      .overlay-actions { display: flex; gap: 10px; }
+      .overlay-actions .btn { flex: 1; }
+      .btn-dark-outline { background: rgb(255 255 255 / 0.1); color: #fff; border: 1.5px solid rgb(255 255 255 / 0.4); }
+      .overlay-notice {
+        background: #3a2d12; color: #fec84b; border-radius: var(--radius-sm);
+        padding: 12px 14px; font-size: 14px; line-height: 1.55; margin-bottom: 12px;
+      }
+      .overlay-notice button {
+        display: block; margin-top: 8px; background: none; border: none; color: #fff;
+        font-weight: 800; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; min-height: 36px;
+      }
+      .overlay-error {
+        position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center; padding: 24px; background: #060a07;
+      }
+      .overlay-error h3 { font-family: var(--serif); font-size: 21px; margin: 0 0 8px; }
+      .overlay-error p { color: #b9d2bf; font-size: 14.5px; line-height: 1.6; margin: 0 0 18px; max-width: 36ch; }
+      .overlay-error .btn { width: 100%; max-width: 320px; }
+      .overlay-error .btn + .btn { margin-top: 10px; }
+      .dashed-frame {
+        margin: 18px 20px 0; border: 2.5px dashed rgb(255 255 255 / 0.55); border-radius: 18px;
+        padding: 26px 18px; text-align: center; color: #d9ebdc; font-size: 14px; line-height: 1.6;
+      }
+      .label-steps { padding: 18px 24px 0; }
+      .label-steps .lstep { display: flex; gap: 12px; margin-top: 14px; font-size: 14.5px; line-height: 1.55; color: #e6efe7; }
+      .label-steps .n {
+        flex: none; width: 28px; height: 28px; border-radius: 50%;
+        background: rgb(255 255 255 / 0.16); color: #fff;
+        display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px;
+      }
+      .overlay-status { text-align: center; color: #d9ebdc; font-size: 14px; font-weight: 600; min-height: 21px; margin-bottom: 10px; }
+      .overlay-status.err { color: #fda29b; }
+
+      .rise-in { animation: rise-in 0.32s ease both; }
+      @keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+      @media (prefers-reduced-motion: reduce) {
+        .scan-line, .rise-in, .spinner { animation: none; }
+      }
+      footer.page-foot { margin-top: 30px; font-size: 13px; color: var(--faint); line-height: 1.6; padding: 0 2px 10px; }
+    </style>
+  </head>
+  <body>
+    <!-- Logo symbol: green crescent whose open side carries barcode bars.
+         Defined once here and referenced by every page header. -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <symbol id="logoMark" viewBox="0 0 64 64">
+          <mask id="crescentCut">
+            <circle cx="32" cy="32" r="27" fill="#fff" />
+            <circle cx="39.5" cy="25.5" r="21.5" fill="#000" />
+          </mask>
+          <circle cx="32" cy="32" r="27" fill="currentColor" mask="url(#crescentCut)" />
+          <g fill="currentColor">
+            <rect x="40.5" y="21" width="3.4" height="23" rx="1.7" />
+            <rect x="46" y="21" width="2.1" height="23" rx="1.05" />
+            <rect x="50.2" y="21" width="4" height="23" rx="2" />
+          </g>
+        </symbol>
+      </defs>
+    </svg>
+
+    <div class="wrap">
+      <!-- ======================= SCAN TAB ======================= -->
+      <section id="tab-scan" role="tabpanel" aria-label="Scan">
+        <div id="scan-home" class="page">
+          <header class="page-head">
+            <svg class="logo-mark" width="40" height="40" aria-hidden="true"><use href="#logoMark"></use></svg>
+            <h1>Halal in Japan</h1>
+          </header>
+
+          <div class="hero">
+            <span class="hero-badge">🛡 LIVE DATABASE CHECK</span>
+            <h1>Is this halal?</h1>
+            <p>Scan any packaged product and get a clear answer in seconds — what's in it, what to watch for, and who certified it.</p>
+            <button class="btn btn-white btn-block" id="btn-scan" type="button">📷 Scan barcode</button>
+            <button class="btn btn-hero-outline btn-block" id="btn-hero-label" type="button">Photo the ingredients label instead</button>
+            <p class="hero-foot">Works with JAN, EAN and UPC barcodes — in Japan and worldwide. No sign-up needed.</p>
+          </div>
+
+          <div class="tip-card" id="tip-card" hidden>
+            <p class="grow" style="margin:0"><strong>Tip:</strong> add this page to your home screen (Share → Add to Home Screen) and it opens full-screen, like an app.</p>
+            <button class="tip-close" id="tip-close" type="button" aria-label="Dismiss tip">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+            </button>
+          </div>
+
+          <div class="card">
+            <label class="flabel" for="manual-input">No camera? Type the barcode number</label>
+            <form id="manual-form" class="row">
+              <input class="field" id="manual-input" inputmode="numeric" autocomplete="off" placeholder="e.g. 4901777018686" />
+              <button class="btn btn-primary" type="submit" style="flex:0 0 auto">Check</button>
+            </form>
+            <p class="status-line err" id="manual-error" role="alert"></p>
+          </div>
+
+          <div style="margin-top:16px">
+            <button class="btn btn-outline btn-block" id="btn-goto-label" type="button">Check a label by photo or pasted text</button>
+            <div style="text-align:center; margin-top:6px">
+              <button class="text-btn" id="btn-goto-guide" type="button">How it works &amp; what the verdicts mean</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="scan-guide" class="page" hidden>
+          <button class="back-btn" type="button" data-back="scan-home">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+            Back
+          </button>
+          <div class="card">
+            <h2>How it works</h2>
+            <div class="step">
+              <span class="n">1</span>
+              <div><div class="st">Scan the barcode</div><div class="sb">Point your camera at the code on the pack — or type the digits.</div></div>
+            </div>
+            <div class="step">
+              <span class="n">2</span>
+              <div><div class="st">We check the ingredients</div><div class="sb">The product is looked up live and every ingredient is screened in English and Japanese. Not listed? Photograph the label on the pack — the app reads it for you.</div></div>
+            </div>
+            <div class="step">
+              <span class="n">3</span>
+              <div><div class="st">You get a clear answer</div><div class="sb">Certified, clear, doubtful, uncertified meat or haram — a clarification from the label, with the exact terms that decided it.</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <h2 style="font-family:var(--serif); font-size:15px; letter-spacing:0.06em">WHAT THE VERDICTS MEAN</h2>
+            <div id="legend"></div>
+          </div>
+        </div>
+
+        <div id="scan-label" class="page" hidden>
+          <button class="back-btn" type="button" data-back="scan-home">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+            Back
+          </button>
+          <div class="card">
+            <h2>Check the label</h2>
+            <p class="sub">Product not listed? Every pack in Japan prints its full ingredient list (原材料名) by law. Photograph it — the app reads the Japanese for you. No typing, no Japanese needed.</p>
+            <p class="status-line" id="label-barcode-note" hidden></p>
+            <button class="btn btn-primary btn-block" id="btn-label-photo" type="button">Take a photo of the back label</button>
+            <div class="divider">OR TYPE / PASTE THE TEXT</div>
+            <label class="flabel" for="label-name">Product name (optional)</label>
+            <input class="field" id="label-name" autocomplete="off" placeholder="e.g. チョコクリームバー" />
+            <label class="flabel" for="label-text" style="margin-top:16px">Ingredient list</label>
+            <textarea class="field" id="label-text" placeholder="原材料名：小麦粉、砂糖、植物油脂、ゼラチン…"></textarea>
+            <div style="margin-top:14px">
+              <button class="btn btn-primary btn-block" id="btn-label-check" type="button">Check these ingredients</button>
+            </div>
+            <p class="status-line err" id="label-error" role="alert"></p>
+          </div>
+          <p class="hint" style="margin-top:14px; padding:0 2px">This checker flags ingredients and lists recognised certifiers — it doesn't certify products itself. When a verdict matters, the certifier's mark on the pack is the deciding evidence.</p>
+        </div>
+
+        <div id="scan-loading" class="page" hidden>
+          <div class="card loading-box rise-in" role="status" style="margin-top:16px">
+            <div class="spinner" aria-hidden="true"></div>
+            <div class="lt" id="loading-title">Looking up the product…</div>
+            <div class="ls" id="loading-sub">Checking the built-in records first, then the live databases.</div>
+          </div>
+        </div>
+
+        <div id="scan-result" class="page" hidden></div>
+      </section>
+
+      <!-- ======================= MEAL TAB ======================= -->
+      <section id="tab-meal" role="tabpanel" aria-label="Meal" hidden>
+        <div id="meal-main" class="page">
+          <header class="page-head">
+            <svg class="logo-mark" width="40" height="40" aria-hidden="true"><use href="#logoMark"></use></svg>
+            <h1>Build a meal</h1>
+          </header>
+          <p class="page-sub">One shop, one trip, one budget. Scan what's around you and the app puts together a proper meal — a main, a side and a drink — from halal-safe items only, tuned for Indian and South Asian taste buds: spice, curry, rice, dal, yoghurt and chai first.</p>
+
+          <div class="card">
+            <p class="settings-label">Your budget for this one meal</p>
+            <div class="yen-wrap">
+              <span class="yen-sign">¥</span>
+              <input class="field" id="meal-budget" type="number" inputmode="numeric" min="0" value="800" aria-label="Budget in yen" />
+            </div>
+            <div class="chips" id="budget-chips">
+              <button class="chip" type="button" data-budget="500">¥500</button>
+              <button class="chip" type="button" data-budget="800" aria-pressed="true">¥800</button>
+              <button class="chip" type="button" data-budget="1000">¥1,000</button>
+              <button class="chip" type="button" data-budget="1500">¥1,500</button>
+            </div>
+            <p class="err-text" id="budget-error" role="alert" hidden>Set your budget for this meal first — e.g. 800.</p>
+
+            <p class="settings-label">Where are you shopping? One place only</p>
+            <div class="chips" id="place-chips">
+              <button class="chip" type="button" data-place="konbini" aria-pressed="true">Konbini</button>
+              <button class="chip" type="button" data-place="supermarket" aria-pressed="false">Supermarket</button>
+              <button class="chip" type="button" data-place="other" aria-pressed="false">Other shop</button>
+            </div>
+
+            <p class="settings-label">Cook, or no cook?</p>
+            <div class="chips" id="mode-chips">
+              <button class="chip" type="button" data-mode="nocook" aria-pressed="true">No cook — ready to eat</button>
+              <button class="chip" type="button" data-mode="cook" aria-pressed="false">Cook at home</button>
+            </div>
+            <p class="mode-note" id="mode-note"></p>
+          </div>
+
+          <div class="card">
+            <h2>Scan what's around you</h2>
+            <p class="sub" id="meal-scan-sub">Everything for this meal comes from this one konbini trip. Scan each product you're considering — its halal verdict and taste come with it.</p>
+            <div class="row">
+              <button class="btn btn-primary" id="btn-meal-scan" type="button">📷 Scan barcode</button>
+              <button class="btn btn-outline" id="btn-meal-label" type="button">Photo label</button>
+            </div>
+            <p class="status-line" id="meal-scan-status" role="status" style="color:var(--text); font-weight:600"></p>
+            <div id="meal-note-action" hidden style="margin-top:10px">
+              <button class="btn btn-primary btn-sm" id="btn-meal-note-label" type="button">Photo its ingredients label</button>
+            </div>
+          </div>
+
+          <div id="meal-candidate"></div>
+
+          <div class="card">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px">
+              <h2 style="margin:0">Your basket</h2>
+              <button class="text-btn" id="btn-basket-clear" type="button" style="min-height:40px">Clear</button>
+            </div>
+            <p class="hint" id="basket-count" hidden style="margin-top:4px"></p>
+            <div id="basket-list"></div>
+            <p class="empty-note" id="basket-empty">Nothing scanned yet. Stand in the konbini, set your budget above, and scan the products you're choosing between — mains, sides and drinks.</p>
+            <p class="hint">Taste notes are guidance from the flavour words on each label — not reviews.</p>
+            <div style="margin-top:14px">
+              <button class="btn btn-primary btn-block" id="btn-build-meal" type="button" disabled>Build my meal</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="meal-plan" class="page" hidden></div>
+      </section>
+
+      <!-- ======================= HISTORY TAB ======================= -->
+      <section id="tab-history" role="tabpanel" aria-label="History" hidden>
+        <header class="page-head">
+          <svg class="logo-mark" width="40" height="40" aria-hidden="true"><use href="#logoMark"></use></svg>
+          <h1>History</h1>
+        </header>
+        <p class="page-sub" id="history-sub">Everything you scan or check collects here.</p>
+        <p class="page-sub" style="margin-top:4px">Stored on this device only — nothing is sent to or kept on a server.</p>
+        <div style="margin-top:6px" id="history-clear-wrap" hidden>
+          <button class="text-btn" id="btn-history-clear" type="button">Clear all</button>
+        </div>
+        <div id="history-list"></div>
+        <div class="card empty-state" id="history-empty">
+          <div class="eicon">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 7v5l3.2 2"/></svg>
+          </div>
+          <h3>No checks yet</h3>
+          <p>Scan your first product and it will appear here, ready to re-check in one tap.</p>
+          <button class="btn btn-primary" id="btn-history-scan" type="button">Scan a product</button>
+        </div>
+      </section>
+
+      <!-- ======================= SOURCES TAB ======================= -->
+      <section id="tab-sources" role="tabpanel" aria-label="Sources" hidden>
+        <header class="page-head">
+          <svg class="logo-mark" width="40" height="40" aria-hidden="true"><use href="#logoMark"></use></svg>
+          <h1>Trusted sources</h1>
+        </header>
+        <p class="page-sub">A product is only as trustworthy as whoever certified it. These are the halal bodies recognised for Japan — if the mark on the pack is one of theirs, the source is halal-friendly.</p>
+
+        <div class="card">
+          <div style="display:flex; gap:16px; align-items:center">
+            <span style="flex:none; color:var(--accent)">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5V12c0 1.7 3.6 3 8 3s8-1.3 8-3V5.5"/><path d="M4 12v6.5c0 1.7 3.6 3 8 3s8-1.3 8-3V12"/></svg>
+            </span>
+            <div>
+              <div class="db-big" id="db-total">–</div>
+              <div style="color:var(--dim); font-size:13.5px; font-weight:700; margin-top:3px">products stored in this app's own database</div>
+            </div>
+          </div>
+          <p class="hint" style="margin-top:10px">Checked first on every scan, before the live databases (Open Food Facts for food, Open Beauty Facts for toiletries and cosmetics, UPCitemdb for names).</p>
+          <div style="margin-top:12px">
+            <div class="db-row"><span>Certified-list products</span><span class="dbn" id="db-certified">–</span></div>
+            <div class="db-row"><span>Konbini product pages</span><span class="dbn" id="db-konbini">–</span></div>
+            <div class="db-row"><span>Label scans saved from packs</span><span class="dbn" id="db-labels">–</span></div>
+            <div class="db-row"><span>Database answers saved</span><span class="dbn" id="db-cached">–</span></div>
+          </div>
+          <p class="hint" style="margin-top:10px">This public edition carries a built-in snapshot of the original app's database inside the page — there is no server copy, and verdicts you save are kept on your own device.</p>
+        </div>
+
+        <div class="card">
+          <h2>Certifiers recognised for Japan</h2>
+          <input class="field" id="certifier-search" type="search" placeholder="Search certifiers…" aria-label="Search certifiers" style="margin-top:10px" />
+          <div class="chips" id="rating-chips" style="margin-top:12px">
+            <button class="chip" type="button" data-rating="all" aria-pressed="true">All</button>
+            <button class="chip" type="button" data-rating="recognised" aria-pressed="false">Recognised</button>
+            <button class="chip" type="button" data-rating="established" aria-pressed="false">Established</button>
+            <button class="chip" type="button" data-rating="limited" aria-pressed="false">Limited</button>
+          </div>
+          <div id="certifier-list"></div>
+          <div id="certifier-empty" hidden>
+            <p class="empty-note">No certifiers match</p>
+            <div style="text-align:center"><button class="text-btn" id="btn-certifier-showall" type="button">Show all certifiers</button></div>
+          </div>
+        </div>
+
+        <div class="info-box">How to use this list: find the halal mark printed on the pack, note which body issued it, then check that body here. A recognised body's mark is the strongest evidence a product is halal.</div>
+
+        <div class="card">
+          <h2>Certified products on record</h2>
+          <p class="sub" style="margin-top:6px">Products read from the certifiers' own published lists and stored here. When a scan matches one of these, the verdict is “Halal certified” with the certifier named.</p>
+          <input class="field" id="cert-product-search" type="search" placeholder="Search certified products…" aria-label="Search certified products" style="margin-top:10px" />
+          <div id="cert-product-list"></div>
+          <p class="empty-note" id="cert-product-empty" hidden>No certified products match</p>
+        </div>
+
+        <footer class="page-foot">
+          Halal in Japan is a free community page for Muslims living in and visiting Japan. Live product data comes from Open Food Facts and Open Beauty Facts (community-maintained, © their contributors, ODbL) and UPCitemdb; certified lists come from the certifiers named here. Recipes and formulations change — when it matters, check the pack in your hand.
+        </footer>
+      </section>
+    </div>
+
+    <!-- ======================= BOTTOM NAV ======================= -->
+    <nav class="bottomnav" role="tablist" aria-label="Sections">
+      <button class="nav-btn" role="tab" id="navbtn-scan" aria-selected="true" data-tab="scan" type="button">
+        <span class="nav-pill">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 5v14M7.5 5v14M11 5v14M14 5v14M17.5 5v14M21 5v14"/></svg>
+          Scan
+        </span>
+      </button>
+      <button class="nav-btn" role="tab" id="navbtn-meal" aria-selected="false" data-tab="meal" type="button">
+        <span class="nav-pill">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M8.5 8.5c1-1.2 2.5-2 3.5-2s2.5.8 3.5 2"/><path d="M2.5 20h19"/></svg>
+          Meal
+          <span class="nav-badge" id="badge-meal" hidden>0</span>
+        </span>
+      </button>
+      <button class="nav-btn" role="tab" id="navbtn-history" aria-selected="false" data-tab="history" type="button">
+        <span class="nav-pill">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 7v5l3.2 2"/></svg>
+          History
+          <span class="nav-badge" id="badge-history" hidden>0</span>
+        </span>
+      </button>
+      <button class="nav-btn" role="tab" id="navbtn-sources" aria-selected="false" data-tab="sources" type="button">
+        <span class="nav-pill">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>
+          Sources
+        </span>
+      </button>
+    </nav>
+
+    <!-- ======================= BARCODE SCANNER OVERLAY ======================= -->
+    <div class="overlay" id="scanner-overlay" hidden role="dialog" aria-label="Barcode scanner">
+      <div class="overlay-top">
+        <div class="overlay-top-row">
+          <div>
+            <div class="overlay-title">Scan barcode</div>
+            <div class="overlay-sub">The number is read automatically</div>
+          </div>
+          <button class="overlay-close" id="scanner-close" type="button" aria-label="Close scanner">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="scanner-stage">
+        <video id="scanner-video" playsinline muted></video>
+        <div class="viewfinder" id="scanner-viewfinder" aria-hidden="true">
+          <span class="corner tl"></span><span class="corner tr"></span>
+          <span class="corner bl"></span><span class="corner br"></span>
+          <span class="scan-line"></span>
+        </div>
+        <div class="overlay-error" id="scanner-error" hidden>
+          <h3 id="scanner-error-title">Camera unavailable</h3>
+          <p id="scanner-error-text"></p>
+          <button class="btn btn-white" id="scanner-error-photo" type="button">Use a photo</button>
+          <button class="btn btn-dark-outline" id="scanner-error-type" type="button">Type the digits instead</button>
+        </div>
+      </div>
+      <div class="overlay-bottom">
+        <div class="overlay-notice" id="scanner-notice" hidden>
+          No barcode read yet. Small or damaged codes can be hard to catch — the ingredient-label check works on every pack.
+          <button type="button" id="scanner-notice-btn">Photo the ingredients label instead</button>
+        </div>
+        <p class="overlay-hint" id="scanner-hint">Hold the barcode inside the frame, steady, in good light.</p>
+        <p class="overlay-status err" id="scanner-photo-status"></p>
+        <div class="overlay-actions">
+          <button class="btn btn-dark-outline" id="scanner-photo-btn" type="button">Use a photo</button>
+          <button class="btn btn-dark-outline" id="scanner-torch-btn" type="button" hidden>🔦 Torch</button>
+        </div>
+      </div>
+      <input type="file" id="scanner-photo-input" accept="image/*" hidden />
+    </div>
+
+    <!-- ======================= LABEL PHOTO OVERLAY ======================= -->
+    <div class="overlay" id="label-overlay" hidden role="dialog" aria-label="Photograph the ingredients label">
+      <div class="overlay-top">
+        <div class="overlay-top-row">
+          <div>
+            <div class="overlay-title">Photo the back label</div>
+            <div class="overlay-sub">One photo of the 原材料名 (ingredients) on the back of the pack</div>
+          </div>
+          <button class="overlay-close" id="label-overlay-close" type="button" aria-label="Close">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+          </button>
+        </div>
+      </div>
+      <div style="flex:1; overflow-y:auto">
+        <div class="dashed-frame">原材料名 — the ingredient list printed on the back of the pack</div>
+        <div class="label-steps">
+          <div class="lstep"><span class="n">1</span><span>Find the 原材料名 (ingredients) list on the back of the pack.</span></div>
+          <div class="lstep"><span class="n">2</span><span>Tap “Take photo” and take one normal photo — the list filling the photo, in good light, kept sharp.</span></div>
+          <div class="lstep"><span class="n">3</span><span>The app reads the Japanese and gives you the verdict — no typing, no scanner frame.</span></div>
+        </div>
+      </div>
+      <div class="overlay-bottom">
+        <p class="overlay-status" id="label-ocr-status" role="status"></p>
+        <div class="overlay-actions">
+          <button class="btn btn-white" id="label-take-photo" type="button">Take photo</button>
+          <button class="btn btn-dark-outline" id="label-use-photo" type="button">Use a photo</button>
+        </div>
+      </div>
+      <input type="file" id="label-photo-capture" accept="image/*" capture="environment" hidden />
+      <input type="file" id="label-photo-pick" accept="image/*" hidden />
+    </div>
+
+<script>
+"use strict";
+var CATALOG = [{"n":"SoyLact (plain) 100ml","br":"AGAPEFARM CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SoyLact (Amaou) 100ml","br":"AGAPEFARM CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SoyLact (Yame Matcha) 100ml","br":"AGAPEFARM CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SoyLact (Sugar Free) 100ml","br":"AGAPEFARM CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SoyLact (Black) 100ml","br":"AGAPEFARM CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SoyLact (Black Sugar Free) 100ml","br":"AGAPEFARM CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Ginger Syrup Kinkyokan 300ml","br":"AGAPEFARM CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Soy Milk 900ml","br":"AGAPEFARM CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Soy Milk 250ml","br":"AGAPEFARM CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Black Soybean Milk","br":"AGAPEFARM CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Higholeicacid Soy Milk 900ml","br":"AGAPEFARM CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Higholeicacid Soy Milk 250ml","br":"AGAPEFARM CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"HALAL ALCOHOL ZERO SOY SAUCE","br":"Igagoe Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"HALAL NARURALLY BREWED SOY SAUCE","br":"Igagoe Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Arabiki Solar Salt","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Sauna Salt","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Jukusei SoLar Salt","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Purified Solar Salt","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Ground Solar Salt50","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Frozen Udon Noodle #9 250g","br":"KANOYA CO,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Frozen Nippon Soba #20 200g","br":"KANOYA CO,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Frozen (Tea-buckwheat) Soba #20 180g","br":"KANOYA CO,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Frozen Ramen Noodle #20 200g","br":"KANOYA CO,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Frozen Champon noodles #14 200g","br":"KANOYA CO,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"skim milk powder","br":"Meiji Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"butter","br":"Meiji Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Green Tea","br":"Nakayama Kichishoen Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Matcha","br":"Nakayama Kichishoen Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"BEEF(Except Saudi export)","br":"NISHIAWA BEEF LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Special Grade Soy Sauce Halal","br":"FUNDOKIN SHOYU CO., LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Sweet Sashimi Soy Sauce Halal","br":"FUNDOKIN SHOYU CO., LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Halal Barley Miso","br":"FUNDOKIN SHOYU CO., LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"HALAL AKAKOSHI (RED) MISO 1kg","br":"HIKARI MISO IIJIMA GREEN FACTORY CO., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"HALAL SHIROKOSHI (WHITE) MISO 1kg","br":"HIKARI MISO IIJIMA GREEN FACTORY CO., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"ハラール白くまアイスクリーム","br":"セイカ食品株式会社","v":"certified","c":"Nippon Asia Halal Association (NAHA)","s":"certifier_list","u":"https://web.nipponasia-halal.org/archives/category/products"},{"n":"ハラールボンタンアメ","br":"セイカ食品株式会社","v":"certified","c":"Nippon Asia Halal Association (NAHA)","s":"certifier_list","u":"https://web.nipponasia-halal.org/archives/category/products"},{"n":"ハラールヨーグルト","br":"株式会社オオヤブデイリーファーム","v":"certified","c":"Nippon Asia Halal Association (NAHA)","s":"certifier_list","u":"https://web.nipponasia-halal.org/archives/category/products"},{"n":"アミノジーオーハラール＆キッチンと使うハラール","br":"株式会社ファバラ","v":"certified","c":"Nippon Asia Halal Association (NAHA)","s":"certifier_list","u":"https://web.nipponasia-halal.org/archives/category/products"},{"n":"ハラルチョコレート","br":"ロック製菓株式会社","v":"certified","c":"Nippon Asia Halal Association (NAHA)","s":"certifier_list","u":"https://web.nipponasia-halal.org/archives/category/products"},{"n":"ハラール煎茶","br":"茶来まつさか","v":"certified","c":"Nippon Asia Halal Association (NAHA)","s":"certifier_list","u":"https://web.nipponasia-halal.org/archives/category/products"},{"n":"ハラール 乾麵 (茂野製麺)","br":"茂野製麺株式会社","v":"certified","c":"Nippon Asia Halal Association (NAHA)","s":"certifier_list","u":"https://web.nipponasia-halal.org/archives/category/products"},{"n":"ハラール アイスクリーム","br":"株式会社トゥーバトレーディング","v":"certified","c":"Nippon Asia Halal Association (NAHA)","s":"certifier_list","u":"https://web.nipponasia-halal.org/archives/category/products"},{"n":"ハラール氷菓","br":"有限会社高知アイス","v":"certified","c":"Nippon Asia Halal Association (NAHA)","s":"certifier_list","u":"https://web.nipponasia-halal.org/archives/category/products"},{"n":"ハラール 乾麵 (東亜食品工業)","br":"東亜食品工業株式会社","v":"certified","c":"Nippon Asia Halal Association (NAHA)","s":"certifier_list","u":"https://web.nipponasia-halal.org/archives/category/products"},{"n":"ハラールあられ","br":"王様製菓株式会社","v":"certified","c":"Nippon Asia Halal Association (NAHA)","s":"certifier_list","u":"https://web.nipponasia-halal.org/archives/category/products"},{"n":"ハラール 醤油","br":"株式会社福岡醤油店","v":"certified","c":"Nippon Asia Halal Association (NAHA)","s":"certifier_list","u":"https://web.nipponasia-halal.org/archives/category/products"},{"n":"ごつごつちょこぱん くろ","i":"本製品に含まれるアレルギー物質 | 特定原材料8品目 卵・乳・小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/304293/"},{"n":"ごつごつちょこぱん しろ","i":"本製品に含まれるアレルギー物質 | 特定原材料8品目 卵・乳・小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/304288/"},{"n":"７Ｐ ロールケーキ バニラ","br":"７Ｐ","i":"本製品に含まれるアレルギー物質 | 特定原材料8品目 卵・乳・小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/304296/"},{"n":"ちぎりパン 濃厚チョコクリーム","i":"本製品に含まれるアレルギー物質 | 特定原材料8品目 卵・乳・小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/300575/"},{"n":"ランチパック 深煎りピーナッツ","i":"本製品に含まれるアレルギー物質 | 特定原材料8品目 乳・小麦・落花生","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/302970/"},{"n":"７プレミアム こしあんぱん １個入","br":"７プレミアム","i":"本製品に含まれるアレルギー物質 | 特定原材料8品目 卵・乳・小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/304274/"},{"n":"ころから レギュラー","br":"ローソンストア100","i":"アレルギー情報：小麦・卵・乳成分・ごま・大豆・鶏肉・豚肉","v":"haram","s":"konbini","u":"https://store100.lawson.co.jp/newentry/topics/detail/1508462_5006.html"},{"n":"ころから レッド","br":"ローソンストア100","i":"アレルギー情報：小麦・卵・乳成分・ごま・大豆・鶏肉・豚肉","v":"haram","s":"konbini","u":"https://store100.lawson.co.jp/newentry/topics/detail/1508462_5006.html"},{"n":"ころから チーズ","br":"ローソンストア100","i":"アレルギー情報：小麦・卵・乳成分・ごま・大豆・鶏肉・豚肉","v":"haram","s":"konbini","u":"https://store100.lawson.co.jp/newentry/topics/detail/1508462_5006.html"},{"n":"鶏から揚げ串","br":"ローソンストア100","i":"アレルギー情報：小麦・大豆・鶏肉","v":"meat_uncertified","s":"konbini","u":"https://store100.lawson.co.jp/newentry/topics/detail/1508462_5006.html"},{"n":"おかずコロッケ","br":"ローソンストア100","i":"アレルギー情報：小麦・卵・乳成分・牛肉・大豆","v":"meat_uncertified","s":"konbini","u":"https://store100.lawson.co.jp/newentry/topics/detail/1508462_5006.html"},{"n":"ジューシーメンチカツ","br":"ローソンストア100","i":"アレルギー情報：小麦・乳成分・牛肉・大豆・鶏肉・りんご","v":"meat_uncertified","s":"konbini","u":"https://store100.lawson.co.jp/newentry/topics/detail/1508462_5006.html"},{"n":"サク旨チキン レギュラー","br":"ローソンストア100","i":"アレルギー情報：小麦・卵・乳成分・大豆・鶏肉","v":"meat_uncertified","s":"konbini","u":"https://store100.lawson.co.jp/newentry/topics/detail/1508462_5006.html"},{"n":"サク旨チキン レッド","br":"ローソンストア100","i":"アレルギー情報：小麦・卵・乳成分・大豆・鶏肉","v":"meat_uncertified","s":"konbini","u":"https://store100.lawson.co.jp/newentry/topics/detail/1508462_5006.html"},{"n":"Purified Solar Salt(1mm/4mm)","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Purified Solar Salt(1mm size)","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Purified Solar Salt30","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Purified Solar Salt403","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Purified Solar SaltD","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Purified Solar SaltD500-150","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Purified Solar SaltD425","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Purified Solar SaltD502","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Purified Solar SaltDT425","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Purified Solar SaltF","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Ground Solar Salt70","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Ground Solar Salt50(1mm CUT)","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Ground Solar Salt50(2mm CUT)","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Ground Solar Salt503","br":"NM SALT corporation","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Boiler water treatment chemicals KURITIGHT Series","br":"KURITA CHEMICAL MANUFACTURING LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Corrosion inhibitor for building water supply MIZUKURIN Series","br":"KURITA CHEMICAL MANUFACTURING LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Chlorella powder(food)","br":"Chlorella Industry Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Chlorella micro powder(food)","br":"Chlorella Industry Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Chlorella tablet(food)","br":"Chlorella Industry Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Chlorella calcium powder(food)","br":"Chlorella Industry Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Fresh chlorella-V12(marine feed)","br":"Chlorella Industry Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Super fresh chlorella-V12(marine feed)","br":"Chlorella Industry Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"ORGANIC YOUNG BARLEY GRASS JUICE POWDER","br":"KENPRIA Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"ORGANIC GREEN MAGMA","br":"KENPRIA Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"ORGANIC BARLEYGREEN PREMIUM","br":"KENPRIA Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"ORGANIC BARLEYGREEN PREMIUM NO KELP","br":"KENPRIA Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"ORGANIC BARLEYGREEN Sauda","br":"KENPRIA Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AROMILD","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AROMILD U","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AROMILD U-15","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AJIREX","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AJIREX NH","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AJITOP","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Nucleamin","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Glutathion","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"HITHION YH-D18","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AROMAWAY","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Yeast Extract GL-30","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"ABLOOM EYP","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Yeast Extract GLY","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Yeast Extract NT","br":"Kohjin Life Sciences Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Fish Flakes","br":"KOBAYASHI FOODS Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Fish Fragmente","br":"KOBAYASHI FOODS Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Fish Powder","br":"KOBAYASHI FOODS Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Shrimp Powder","br":"KOBAYASHI FOODS Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"HD-2 series","br":"Koyama Oil and Fats lnd. Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Lakanto Classic 3g×60pieces","br":"Saraya.Co.Ltd","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Lakanto Classic 3g×85pieces","br":"Saraya.Co.Ltd","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Wheat flour","br":"Taiyo Flour Milling Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Rye flour","br":"Taiyo Flour Milling Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Wheat bran","br":"Taiyo Flour Milling Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Rye bran","br":"Taiyo Flour Milling Co.,Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"FROZEN FISHES","br":"TSUSHIMA SUISAN CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"FROZEN MOLLUSK","br":"TSUSHIMA SUISAN CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"White soft sugar(Fukuoka Factory)","br":"MITSUI DM SUGAR CO., LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Brown soft sugar(Fukuoka Factory)","br":"MITSUI DM SUGAR CO., LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Granulated sugar(Fukuoka Factory)","br":"MITSUI DM SUGAR CO., LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"White crystal sugar(Fukuoka Factory)","br":"MITSUI DM SUGAR CO., LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Light brown crystal sugar(Fukuoka Factory)","br":"MITSUI DM SUGAR CO., LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Liquid sugar(Fukuoka Factory)","br":"MITSUI DM SUGAR CO., LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Soya bean Flour","br":"Nishio Flour Milling Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Premix Powder","br":"Nishio Flour Milling Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"MAMACALSO","br":"NITTO FUNKA KOGYO K.K.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"TOKKYU-MAMACALSO","br":"NITTO FUNKA KOGYO K.K.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"CHINTAN (Only paper bags in Japan)","br":"NITTO FUNKA KOGYO K.K.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SALT","br":"Nihonkaisui Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"PROCESSED SALT","br":"Nihonkaisui Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"BITTERN","br":"Nihonkaisui Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"PROCESSED BITTERN","br":"Nihonkaisui Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"POTASSIUM CHLORIDE","br":"Nihonkaisui Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"PROCESSED WATER","br":"Nihonkaisui Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"TALC MS (Food Additives)","br":"NIPPON TALC CO.,LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"TALC MS-F","br":"NIPPON TALC CO.,LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"MICRO ACE P-2","br":"NIPPON TALC CO.,LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"MICRO ACE P-3","br":"NIPPON TALC CO.,LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"MICRO ACE P-4","br":"NIPPON TALC CO.,LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"MICRO ACE P-6","br":"NIPPON TALC CO.,LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Baby Somen","br":"Hakubaku, Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"HIKARI SHIROKOSHI S 20kg","br":"HIKARI MISO IIJIMA GREEN FACTORY CO., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"HIKARI AKAKOSHI S 20kg","br":"HIKARI MISO IIJIMA GREEN FACTORY CO., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Food Additives Calcium Carbonate CALMIGEN","br":"BIHOKU FUNKA KOGYO CO., LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Precipitated Calcium Carbonate (Japanese Pharmacopoeia)","br":"BIHOKU FUNKA KOGYO CO., LTD.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SHREDDED DRIED BONITO(DRIED SHAVED BONITO)","br":"Fukushima Katsuo Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SHREDDED DRIED TUNA(DRIED SHAVED TUNA)","br":"Fukushima Katsuo Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SHREDDED DRIED MACKEREL(DRIED SHAVED MACKEREL)","br":"Fukushima Katsuo Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SHREDDED DRIED SARDINE(DRIED SHAVED SARDINE)","br":"Fukushima Katsuo Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SHREDDED DRIED BONITO(SODA)(DRIED SHAVED BONITO(SODA))","br":"Fukushima Katsuo Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SHREDDED DRIED FLYING FISH(DRIED SHAVED FLYING FISH)","br":"Fukushima Katsuo Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"DRIED KELP","br":"Fukushima Katsuo Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SHREDDED DRIED SPANISH MACKEREL(DRIED SHAVED SPANISH MACKEREL)","br":"Fukushima Katsuo Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"SHREDDED DRIED FISH MIXTURE(DRIED SHAVED FISH MIXTURE)","br":"Fukushima Katsuo Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AstaReal Oil 50FC","br":"Fuji Chemical Industries Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AstaReal Oil 200SS","br":"Fuji Chemical Industries Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AstaReal P2AF","br":"Fuji Chemical Industries Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AstaReal Oil 50F","br":"Fuji Chemical Industries Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AstaReal Oil 5F","br":"Fuji Chemical Industries Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AstaReal P25HB","br":"Fuji Chemical Industries Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AstaReal CWS25","br":"Fuji Chemical Industries Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AstaReal P4AF","br":"Fuji Chemical Industries Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"AstaReal Oil 200AS","br":"Fuji Chemical Industries Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"ASTAEQUUS 2.5","br":"Fuji Chemical Industries Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"BRAN","br":"MASUDA FLOUR MILLING CO.,LTD","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Green Kale","br":"Yakult Health Foods Co., Ltd","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Milk","br":"Yotsuba Milk Products Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Milk Drinks","br":"Yotsuba Milk Products Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Whole Milk Powder","br":"Yotsuba Milk Products Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Evaporated Milk","br":"Yotsuba Milk Products Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Evaporated Skimmed Milk","br":"Yotsuba Milk Products Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Cream","br":"Yotsuba Milk Products Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Cheddar Cheese","br":"Yotsuba Milk Products Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Gouda Cheese","br":"Yotsuba Milk Products Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"Butter Milk Powder","br":"Yotsuba Milk Products Co., Ltd.","v":"certified","c":"Japan Halal Association (JHA)","s":"certifier_list","u":"https://jhalal.com/en/halal-cert-en/halalco_list-en"},{"n":"にんにく推しサンドおむすびフライドチキン","br":"セブン‐イレブン","i":"本製品に含まれるアレルギー物質 特定原材料8品目 卵・乳・小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/042707/hokkaido/"},{"n":"手巻寿司 たらこマヨネーズ巻","br":"セブン‐イレブン","i":"本製品に含まれるアレルギー物質 特定原材料8品目 卵・小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/042711/hokkaido/"},{"n":"おおきなおむすび北海道産鮭","br":"セブン‐イレブン","i":"本製品に含まれるアレルギー物質 特定原材料8品目 小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/042506/hokkaido/"},{"n":"鶏ガラだしのコク旨 麻婆丼","br":"セブン‐イレブン","i":"本製品に含まれるアレルギー物質 特定原材料8品目 小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/042520/hokkaido/"},{"n":"ロースカツカレー","br":"セブン‐イレブン","i":"本製品に含まれるアレルギー物質 特定原材料8品目 乳・小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/042507/hokkaido/"},{"n":"メンチカツ バラエティサンド","br":"セブン‐イレブン","i":"本製品に含まれるアレルギー物質 特定原材料8品目 卵・乳・小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/050597/hokkaido/"},{"n":"粒あんおはぎ２個入り","br":"セブン‐イレブン","i":"本製品に含まれるアレルギー物質 特定原材料8品目 なし","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/042245/tohoku/"},{"n":"味付海苔おにぎり 海老マヨネーズ","br":"セブン‐イレブン","i":"本製品に含まれるアレルギー物質 特定原材料8品目 卵・乳・小麦・えび","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/042713/kanto/"},{"n":"だし飯おむすび 長禅寺菜","br":"セブン‐イレブン","i":"本製品に含まれるアレルギー物質 特定原材料8品目 卵","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/042745/koshinetsu/"},{"n":"おおきなおむすび銀鮭ハラスときのこ","br":"セブン‐イレブン","i":"本製品に含まれるアレルギー物質 特定原材料8品目 卵・小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/045114/tokai/"},{"n":"天タレまぶしおむすび","br":"セブン‐イレブン","i":"本製品に含まれるアレルギー物質 特定原材料8品目 小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/045061/kinki/"},{"n":"枝豆ごはんおむすび（だし飯）","br":"セブン‐イレブン","i":"本製品に含まれるアレルギー物質 特定原材料8品目 卵・小麦","v":"clean","s":"konbini","u":"https://www.sej.co.jp/products/a/item/044692/kyushu/"}];
+var LABEL_PRODUCTS = [{"b": "4560160774150", "n": "チョコクリームバー", "i": "小麦粉、ショートニング、砂糖、マルトデキストリン、全粉乳、ココアパウダー、植物油脂、カカオマス、食塩／着色料（カラメル）、乳化剤、加工デンプン、膨脹剤、香料、（一部に小麦・乳成分・大豆を含む）", "v": "doubtful", "d": 1796316980819, "ha": [], "do": [{"term": "Emulsifier (may be animal-derived)", "matched": "乳化剤"}, {"term": "Shortening (may contain animal fat)", "matched": "ショートニング"}], "me": []}, {"b": "4942355308706", "n": "おつまみ えんどう豆 塩味", "i": "えんどう豆、植物油脂、砂糖、食塩、しょうゆ、たん白加水分解物、たまねぎ粉末、ぶどう糖、にんにく粉末、こしょう／調味料（アミノ酸等）、炭酸水素Na、香料、微粒二酸化ケイ素、着色料（青1、ウコン）、甘味料（アスパルテーム・L-フェニルアラニン化合物）、（一部に小麦・大豆を含む）", "v": "clean", "d": 1796462252625, "ha": [], "do": [], "me": []}, {"b": "4901332108890", "n": "シガーフライ", "i": "小麦粉(国内製造)、植物油脂、砂糖、ショートニング、ブドウ糖、食塩／膨脹剤", "v": "doubtful", "d": 1796646245978, "ha": [], "do": [{"term": "Shortening (may contain animal fat)", "matched": "ショートニング"}], "me": []}];
+var CACHED_PRODUCTS = [{"b": "4909411114732", "n": "午後の紅茶 FRUITS＆ICE TEA 白ぶどうとレモン", "br": "キリンビバレッジ(株)", "img": "https://images.openfoodfacts.org/images/products/490/941/111/4732/front_en.3.400.jpg", "i": "•\tSugars (fructose–glucose syrup, sugar)\n\t•\tFruit juice (grape, lemon)\n\t•\tBlack tea (Uva tea from Sri Lanka)\n\t•\tFlavouring\n\t•\tVitamin C\n\t•\tAcidulant (acidity regulator)\n\t•\tCarotene colouring", "v": "clean", "cl": false, "ha": [], "do": [], "me": [], "price": null}, {"b": "4901330578923", "n": "じゃがりこ　じゃがバター", "br": "Calbee", "img": "https://images.openfoodfacts.org/images/products/490/133/057/8923/front_ja.5.400.jpg", "i": "", "v": "unknown", "cl": false, "ha": [], "do": [], "me": [], "price": null}, {"b": "4901001135714", "n": "北海道コーンクリーム", "br": "Ajinomoto Knorr, クノール", "img": "https://images.openfoodfacts.org/images/products/490/100/113/5714/front_ja.4.400.jpg", "i": "Sweet Corn, Sugar, Starch, Creaming Powder, Dextrin, Edible Processed Oil, Salt, _Whole Milk Powder_, Lactose, Onion, Fructose, Potato, Corn Butter Powder, Processed Corn Products, Butter, Sauteed Onion Powder, Concentrated Why, _Milk Protein_ White, Chicken Extract, Yeast Extract, Spices, Croutons/Seasonings (Amino Acids, Etc.), Leavening Agents", "v": "clean", "cl": false, "ha": [], "do": [], "me": [], "price": null}, {"b": "4909411085216", "n": "Arginine Vitamin C", "br": "Mets", "img": null, "i": "", "v": "unknown", "cl": false, "ha": [], "do": [], "me": [], "price": null}, {"b": "4897036692233", "n": "Monster Pipeline Punch", "br": "販売者:モンスターエナジージャパン(合)", "img": "https://images.openfoodfacts.org/images/products/489/703/669/2233/front_fr.5.400.jpg", "i": "", "v": "unknown", "cl": false, "ha": [], "do": [], "me": [], "price": null}, {"b": "4902705131088", "n": "ブルガリアヨーグルトLB81プレーン 脂肪ゼロ", "br": "Meiji", "img": "https://images.openfoodfacts.org/images/products/490/270/513/1088/front_en.3.400.jpg", "i": "乳製品 (国内製造又は外国製造)、乳", "v": "clean", "cl": false, "ha": [], "do": [], "me": [], "price": null}, {"b": "4902720116466", "n": "ビヒダスヨーグルト", "br": "Morinaga", "img": null, "i": "", "v": "unknown", "cl": false, "ha": [], "do": [], "me": [], "price": null}, {"b": "4942355308706", "n": "つまみ えんどう豆 塩味", "br": "業務スーパー", "img": null, "i": "", "v": "unknown", "cl": false, "ha": [], "do": [], "me": [], "price": null}];
+var SOURCES = [{"id":1,"name":"Japan Halal Association (JHA)","kind":"certifier","country":"Japan","recognition":"Recognised by JAKIM (Malaysia), MUIS (Singapore), BPJPH (Indonesia), HAK (Turkey), GAC (Gulf states) and MOIAT (UAE)","rating":"recognised","notes":"Osaka-based NPO certifying since 2010, with the widest international recognition of any Japanese certifier. Its own site lists its overseas recognitions and certification scheme.","url":"https://jhalal.com/","last_checked":1796169600000},
+{"id":2,"name":"Japan Islamic Trust (JIT)","kind":"certifier","country":"Japan","recognition":"Recognised by JAKIM (Malaysia), MUIS (Singapore), BPJPH (Indonesia), Saudi SFDA, UAE EIAC, Qatar Ministry of Health and CICOT (Thailand)","rating":"recognised","notes":"Based at Masjid Otsuka in Tokyo and certifying since 1978; described as the first Japanese certifier accredited in the Middle East (2008). Certifies mainly food products. It is the only Japanese certifier appearing on all four of the JAKIM, BPJPH, MUIS and SFDA regulator lists checked in November 2026; its BPJPH scope runs to 20 Feb 2028 and its MUIS listing to 9 Mar 2029.","url":null,"last_checked":1796601600000},
+{"id":3,"name":"Japan Muslim Association (JMA)","kind":"certifier","country":"Japan","recognition":"Recognised by JAKIM (Malaysia), MUIS (Singapore), BPJPH (Indonesia) and CICOT (Thailand)","rating":"established","notes":"Japan's oldest Muslim organisation, founded in 1952 and based in Tokyo. Publishes no certified-product list on its halal page, so check the mark on the pack itself. Its BPJPH recognition covers food and chemical products only (to 30 Jun 2028), not beverages or cosmetics.","url":null,"last_checked":1796601600000},
+{"id":4,"name":"Muslim Professional Japan Association (MPJA)","kind":"certifier","country":"Japan","recognition":"Recognised by JAKIM (Malaysia), MUIS (Singapore) and BPJPH (Indonesia), among 20+ foreign recognitions it lists","rating":"established","notes":"Founded in 2013 in Tokyo. Certifies food products for export, and runs a separate domestic Muslim-friendly scheme for restaurants and hotels — the two marks are not the same thing.","url":null,"last_checked":1796169600000},
+{"id":5,"name":"Japan Halal Foundation (JHF)","kind":"certifier","country":"Japan","recognition":"Mutual recognition with JAKIM (Malaysia) and MUIS (Singapore), and approved by CICOT (Thailand) in July 2024","rating":"established","notes":"Based at As-Salaam Masjid near Okachimachi Station, Tokyo. Certifies restaurants, food products, hotels and cosmetics. Its own site records CICOT (Thailand) approval on 2 Jul 2024, in addition to its JAKIM and MUIS mutual recognition; it is not listed on Indonesia's BPJPH register.","url":null,"last_checked":1796601600000},
+{"id":6,"name":"Nippon Asia Halal Association (NAHA)","kind":"certifier","country":"Japan","recognition":"Recognised by JAKIM (Malaysia), BPJPH (Indonesia) and CICOT (Thailand); not currently listed by MUIS (Singapore)","rating":"established","notes":"Chiba-based NPO active since 2010, certifying businesses in most prefectures. Runs three restaurant tiers — fully halal, halal kitchen, and Muslim-friendly — so check which tier a place holds. Publishes a Halal Product List on its public site at web.nipponasia-halal.org; the www address now leads to a member login. BPJPH register (checked 1 Dec 2026) lists it under an MRA for food, beverages, cosmetics, drugs and chemical products until 24 Feb 2029.","url":"https://web.nipponasia-halal.org/","last_checked":1796601600000},
+{"id":7,"name":"JAKIM — Department of Islamic Development Malaysia","kind":"authority","country":"Malaysia","recognition":"Malaysia's national halal authority; its recognised foreign halal certification bodies list is the reference this directory is checked against","rating":"recognised","notes":"The six Japanese certifiers above are the bodies on JAKIM's recognised list for Japan (list effective 21 August 2026, checked via published summaries on 2 December 2026). A Japanese product certified by one of them is accepted for the Malaysian market.","url":null,"last_checked":1796169600000}];
+
+/* =====================================================================
+Halal rule engine — the same rules the original app runs.
+The engine flags ingredients; it does not certify. Only a
+recognised certifier's mark on the pack certifies a product.
+===================================================================== */
+var HARAM_RULES = [
+{ term: "Pork", patterns: [/pork/i, /porcine/i, /\bporc\b/i, /豚/, /ポーク/]},
+{ term: "Lard", patterns: [/lard/i, /saindoux/i, /ラード/]},
+{ term: "Ham", patterns: [/\bham\b/i, /\bjambon\b/i, /ハム/]},
+{ term: "Bacon", patterns: [/bacon/i, /ベーコン/]},
+{ term: "Pepperoni / salami", patterns: [/pepperoni/i, /salami/i, /サラミ/, /ペパロニ/]},
+{ term: "Alcohol", patterns: [/alcohol/i, /ethanol/i, /\balcool\b/i, /アルコール/, /エタノール/, /酒精/]},
+{ term: "Mirin (sweet cooking sake)", patterns: [/mirin/i, /みりん/, /ミリン/]},
+{ term: "Cooking sake", patterns: [/cooking sake/i, /料理酒/]},
+{ term: "Sake", patterns: [/\bsake\b/i, /日本酒/, /清酒/]},
+{ term: "Wine", patterns: [/\bwine\b/i, /\bvin\b/i, /ワイン/]},
+{ term: "Beer", patterns: [/\bbeer\b/i, /\bbière\b/i, /ビール/]},
+{ term: "Rum", patterns: [/\brum\b/i, /\brhum\b/i, /ラム酒/]},
+{ term: "Brandy / liqueur", patterns: [/brandy/i, /liqueur/i, /ブランデー/, /リキュール/]},
+{ term: "Whisky / spirits", patterns: [/whisk/i, /spirits/i, /ウイスキー/, /焼酎/]}
+];
+var DOUBTFUL_RULES = [
+{ term: "Gelatin (source not stated — often pork in Japan)", patterns: [/gelatin/i, /gelatine/i, /gélatine/i, /ゼラチン/]},
+{ term: "Emulsifier (may be animal-derived)", patterns: [/emulsifier/i, /émulsifiant/i, /乳化剤/]},
+{ term: "Shortening (may contain animal fat)", patterns: [/shortening/i, /ショートニング/]},
+{ term: "Meat extract (slaughter method unknown)", patterns: [/meat extract/i, /肉エキス/, /ビーフエキス/, /ポークエキス/, /チキンエキス/]},
+{ term: "Animal fat / tallow", patterns: [/animal fat/i, /tallow/i, /動物油脂/, /牛脂/, /豚脂/]},
+{ term: "Glycerin (source not stated)", patterns: [/glycerin/i, /glycerol/i, /グリセリン/]},
+{ term: "Fatty-acid esters / E471 (source not stated)", patterns: [/mono-? and diglycerides/i, /e471/i, /脂肪酸エステル/]},
+{ term: "Carmine / cochineal colouring (scholars differ)", patterns: [/carmine/i, /cochineal/i, /コチニール/]},
+{ term: "Vanilla extract (usually alcohol-based)", patterns: [/vanilla extract/i, /vanilla essence/i, /バニラエッセンス/]}
+];
+var MEAT_RULES = [
+{ term: "Beef", patterns: [/\bbeef\b(?!\s+extract)/i, /牛肉/]},
+{ term: "Chicken", patterns: [/\bchicken\b(?!\s+extract)/i, /鶏肉/, /とり肉/]},
+{ term: "Lamb / mutton", patterns: [/\blamb\b/i, /\bmutton\b/i, /羊肉/]},
+{ term: "Horse meat", patterns: [/\bhorse\s?meat\b/i, /\bhorsemeat\b/i, /馬肉/]},
+{ term: "Meat (type not stated)", patterns: [/\bmeat\b(?!\s+extract)/i, /合挽肉/, /ひき肉/, /挽肉/, /精肉/]}
+];
+
+function runRules(text, rules) {
+var hits = [];
+for (var i = 0; i < rules.length; i++) {
+for (var j = 0; j < rules[i].patterns.length; j++) {
+var m = text.match(rules[i].patterns[j]);
+if (m) { hits.push({ term: rules[i].term, matched: m[0]}); break;}
+}
+}
+return hits;
+}
+
+function judge(ingredients, certifiedLabel) {
+var haram = runRules(ingredients, HARAM_RULES);
+var doubtful = runRules(ingredients, DOUBTFUL_RULES);
+var meat = runRules(ingredients, MEAT_RULES);
+var verdict;
+if (haram.length > 0) verdict = "haram";
+else if (certifiedLabel) verdict = "certified";
+else if (meat.length > 0) verdict = "meat_uncertified";
+else if (doubtful.length > 0) verdict = "doubtful";
+else if (ingredients.trim().length > 0) verdict = "clean";
+else verdict = "unknown";
+return { verdict: verdict, haram: haram, doubtful: doubtful, meat: meat};
+}
+
+/* Normalised comparison key for matching a scanned product against
+the certified-product catalog (ported from the original app). */
+function nameKey(value) {
+return String(value || "").toLowerCase().replace(/[\s　・,.\-—_()（）「」［］\[\]/／]+/g, "");
+}
+function findCertifierMatch(productName, brand) {
+var scannedName = nameKey(productName);
+var scannedBrand = nameKey(brand);
+if (!scannedName) return null;
+for (var i = 0; i < CATALOG.length; i++) {
+var row = CATALOG[i];
+if (row.s!== "certifier_list" ||!row.c) continue;
+var certifiedName = nameKey(row.n);
+if (certifiedName.length >= 4 && scannedName.indexOf(certifiedName)!== -1) return row.c;
+var maker = row.br? nameKey(row.br): "";
+if (maker.length >= 3 && scannedBrand.indexOf(maker)!== -1 && certifiedName.length >= 4 &&
+(scannedName.indexOf(certifiedName.slice(0, 6))!== -1 || certifiedName.indexOf(scannedName.slice(0, 6))!== -1)) {
+return row.c;
+}
+}
+return null;
+}
+
+
+/* =====================================================================
+   Halal in Japan — public edition of Halalens.
+   Everything runs in the visitor's browser: the bundled records above
+   (CATALOG / LABEL_PRODUCTS / SOURCES) are checked first, then the live
+   public databases. History, the meal basket and label verdicts saved
+   for a barcode live in localStorage on this device only — no server.
+   ===================================================================== */
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function formatDayMonth(ms) {
+  return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+function formatCheckedDate(ms) {
+  return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+function storeGet(key, fallback) {
+  try {
+    var v = window.localStorage.getItem(key);
+    return v == null ? fallback : JSON.parse(v);
+  } catch (e) { return fallback; }
+}
+function storeSet(key, value) {
+  try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+
+/* ---------------- Verdict presentation ---------------- */
+var ICONS = {
+  certified: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12.5 11 14.5 15.5 9.5"/><path d="M12.6 2.3 14.5 4l2.5-.4.7 2.5 2.3 1.1-1 2.4 1 2.4-2.3 1.1-.7 2.5-2.5-.4-1.9 1.7-1.9-1.7-2.5.4-.7-2.5L2 12l1-2.4-1-2.4 2.3-1.1.7-2.5L7.5 4z" stroke-width="1.5" transform="scale(0.92) translate(1 1)"/></svg>',
+  clean: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="m8.2 12.4 2.6 2.6 5-5.4"/></svg>',
+  doubtful: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 22 20H2z"/><path d="M12 9.5V14"/><circle cx="12" cy="16.8" r="0.5" fill="currentColor"/></svg>',
+  meat_uncertified: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="9" ry="6.4" transform="rotate(-28 12 12)"/><ellipse cx="12" cy="12" rx="4.1" ry="2.6" transform="rotate(-28 12 12)"/></svg>',
+  haram: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="m9 9 6 6M15 9l-6 6"/></svg>',
+  unknown: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.4 9.2A2.7 2.7 0 1 1 12 12.4v.6"/><circle cx="12" cy="17" r="0.5" fill="currentColor"/></svg>'
+};
+var VERDICTS = {
+  certified: {
+    label: "Halal certified", short: "Certification label on record",
+    guidance: "A halal certification label is recorded for this product. Still match the certifier's mark on the pack against the trusted certifiers in the Sources tab.",
+    color: "var(--clean)", bg: "var(--clean-bg)",
+    legend: "A recognised halal certification label is on record for the product."
+  },
+  clean: {
+    label: "No flagged ingredients", short: "No haram ingredients found on this label",
+    guidance: "No haram ingredients were found on this pack's label, and nothing doubtful either. This is a clarification from the label, not a certificate — cross-contamination and slaughter method can't be seen from a label.",
+    color: "var(--clean)", bg: "var(--clean-bg)",
+    legend: "No haram or doubtful ingredient appears in the list. An ingredient check — not a certificate."
+  },
+  doubtful: {
+    label: "Doubtful — check the source", short: "Some ingredients need checking",
+    guidance: "The ingredients below depend on a source the label doesn't state. Check the maker or the certifier before deciding — the Sources tab lists the bodies recognised for Japan.",
+    color: "var(--doubtful)", bg: "var(--doubtful-bg)",
+    legend: "Gelatin, emulsifiers, extracts and similar items whose source the label doesn't state."
+  },
+  meat_uncertified: {
+    label: "Meat — not halal certified", short: "Contains meat with no halal certification",
+    guidance: "This product contains meat, and there is no halal certification for it. Meat sold in Japan is not halal-slaughtered unless the pack carries a recognised certifier's mark, so most Muslims avoid uncertified meat. The Sources tab lists the certifiers whose marks you can trust.",
+    color: "var(--meat)", bg: "var(--meat-bg)",
+    legend: "The label lists meat but the product has no halal certification — meat in Japan isn't halal-slaughtered without a certifier's mark, so most Muslims avoid it."
+  },
+  haram: {
+    label: "Haram ingredient found", short: "Do not buy — haram found",
+    guidance: "The ingredients below are haram. The exact terms matched on the label are shown, so you can see the evidence yourself.",
+    color: "var(--haram)", bg: "var(--haram-bg)",
+    legend: "Pork, alcohol, mirin and similar ingredients were found on the label."
+  },
+  unknown: {
+    label: "Can't tell yet", short: "Not enough information",
+    guidance: "There's no ingredient list to check for this product yet. Photograph the ingredients printed on the pack (原材料名) and check them with the label checker.",
+    color: "var(--unknown)", bg: "var(--unknown-bg)",
+    legend: "No ingredient list is available for the product yet, so no check is possible."
+  }
+};
+var VERDICT_ORDER = ["certified", "clean", "doubtful", "meat_uncertified", "haram"];
+var RATING_LABELS = {
+  recognised: "Internationally recognised",
+  established: "Established certifier",
+  limited: "Limited recognition"
+};
+var SOURCE_PHRASES = {
+  label_device: "from a label scan",
+  label: "from a label scan",
+  cache: "saved copy",
+  certifier_list: "on a certifier's published list",
+  konbini: "from the maker's official product page",
+  upcitemdb: "identified by name via UPCitemdb",
+  obf: "Open Beauty Facts",
+  off: "checked just now"
+};
+function pillHtml(verdict, large) {
+  var m = VERDICTS[verdict];
+  return '<span class="pill' + (large ? " pill-lg" : "") + '" style="color:' + m.color + ";background:" + m.bg + '">' + esc(m.label) + "</span>";
+}
+
+/* ---------------- Device storage ---------------- */
+var historyList = storeGet("hij_history", []);
+var savedVerdicts = storeGet("hij_label_verdicts", {});
+function saveHistoryStore() { storeSet("hij_history", historyList); }
+function saveVerdictsStore() { storeSet("hij_label_verdicts", savedVerdicts); }
+
+/* ---------------- Navigation ---------------- */
+var SCAN_PAGES = ["scan-home", "scan-guide", "scan-label", "scan-loading", "scan-result"];
+function showScanPage(id) {
+  SCAN_PAGES.forEach(function (p) { $(p).hidden = p !== id; });
+  window.scrollTo({ top: 0 });
+}
+function showMealPage(id) {
+  ["meal-main", "meal-plan"].forEach(function (p) { $(p).hidden = p !== id; });
+  window.scrollTo({ top: 0 });
+}
+function updateBadges() {
+  var mb = $("badge-meal");
+  mb.hidden = basket.length === 0;
+  mb.textContent = basket.length;
+  var hb = $("badge-history");
+  hb.hidden = historyList.length === 0;
+  hb.textContent = historyList.length;
+}
+function selectTab(name) {
+  Array.prototype.forEach.call(document.querySelectorAll(".nav-btn"), function (b) {
+    b.setAttribute("aria-selected", b.getAttribute("data-tab") === name ? "true" : "false");
+  });
+  ["scan", "meal", "history", "sources"].forEach(function (t) { $("tab-" + t).hidden = t !== name; });
+  if (name === "scan") showScanPage("scan-home");
+  if (name === "meal") showMealPage("meal-main");
+  if (name === "history") renderHistory();
+  window.scrollTo({ top: 0 });
+}
+Array.prototype.forEach.call(document.querySelectorAll(".nav-btn"), function (b) {
+  b.addEventListener("click", function () { selectTab(b.getAttribute("data-tab")); });
+});
+Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function (b) {
+  b.addEventListener("click", function () { showScanPage(b.getAttribute("data-back")); });
+});
+
+/* ---------------- Product lookup ---------------- */
+function fetchJson(url, timeoutMs) {
+  var ctrl = new AbortController();
+  var t = setTimeout(function () { ctrl.abort(); }, timeoutMs || 9000);
+  return fetch(url, { signal: ctrl.signal }).then(function (res) {
+    clearTimeout(t);
+    return res.json();
+  }).catch(function (e) { clearTimeout(t); throw e; });
+}
+var OFF_FIELDS = "product_name,product_name_ja,product_name_en,brands,ingredients_text,ingredients_text_ja,ingredients_text_en,ingredients_text_debug,labels_tags,image_front_url";
+
+function resultFromIngredients(name, brand, barcode, ingredients, certifiedLabel, imageUrl, sourceKind) {
+  var j = judge(ingredients || "", !!certifiedLabel);
+  var certifier = null;
+  if (j.verdict !== "haram") {
+    certifier = findCertifierMatch(name, brand);
+    if (certifier && j.verdict !== "certified") {
+      j = { verdict: "certified", haram: j.haram, doubtful: j.doubtful, meat: j.meat };
+    }
+  }
+  return {
+    status: "found", barcode: barcode || null, product_name: name || "Unnamed product",
+    brand: brand || "", image_url: imageUrl || null, ingredients_text: ingredients || "",
+    verdict: j.verdict, haram: j.haram, doubtful: j.doubtful, meat: j.meat,
+    certifier: j.verdict === "certified" ? certifier : null,
+    source_kind: sourceKind, source_note: "", source_url: null, price: null
+  };
+}
+
+function fetchPrice(barcode) {
+  return fetchJson("https://prices.openfoodfacts.org/api/v1/prices?code=" + encodeURIComponent(barcode) + "&page_size=5", 3500)
+    .then(function (d) {
+      var items = (d && d.items) || [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].currency === "JPY" && typeof items[i].price === "number") return Math.round(items[i].price);
+      }
+      return null;
+    })
+    .catch(function () { return null; });
+}
+
+function lookupFromFacts(host, barcode) {
+  var isBeauty = host.indexOf("beauty") !== -1;
+  return fetchJson("https://" + host + "/api/v2/product/" + encodeURIComponent(barcode) + ".json?fields=" + OFF_FIELDS)
+    .then(function (data) {
+      if (!data || data.status !== 1 || !data.product) return null;
+      var p = data.product;
+      var str = function (v) { return typeof v === "string" ? v : ""; };
+      var versions = [str(p.ingredients_text_ja), str(p.ingredients_text), str(p.ingredients_text_en), str(p.ingredients_text_debug)].filter(Boolean);
+      var unique = versions.filter(function (v, i) { return versions.indexOf(v) === i; });
+      var combined = unique.join("\n");
+      var longest = unique.reduce(function (a, b) { return b.length > a.length ? b : a; }, "");
+      var labelsTags = Array.isArray(p.labels_tags) ? p.labels_tags : [];
+      var certifiedLabel = labelsTags.some(function (t) { return /halal/i.test(t); });
+      var r = resultFromIngredients(
+        str(p.product_name_ja) || str(p.product_name) || str(p.product_name_en),
+        str(p.brands), barcode, combined, certifiedLabel, str(p.image_front_url) || null,
+        isBeauty ? "obf" : "off"
+      );
+      r.ingredients_text = longest;
+      r.source_note = isBeauty
+        ? "Product data: Open Beauty Facts — the open database for toiletries and cosmetics, updated by its contributors."
+        : "Product data: Open Food Facts — the open food database, updated daily by its contributors.";
+      if (isBeauty) return r;
+      return fetchPrice(barcode).then(function (price) { r.price = price; return r; });
+    })
+    .catch(function () { return null; });
+}
+
+function lookupFromUpcItemDb(barcode) {
+  return fetchJson("https://api.upcitemdb.com/prod/trial/lookup?upc=" + encodeURIComponent(barcode), 6000)
+    .then(function (data) {
+      var item = data && data.items && data.items[0];
+      if (!data || data.code !== "OK" || !item || !item.title) return null;
+      return {
+        status: "found", barcode: barcode, product_name: String(item.title).trim(),
+        brand: typeof item.brand === "string" ? item.brand.trim() : "",
+        image_url: Array.isArray(item.images) && item.images[0] ? item.images[0] : null,
+        ingredients_text: "", verdict: "unknown", haram: [], doubtful: [], meat: [],
+        certifier: null, source_kind: "upcitemdb", price: null, source_url: null,
+        source_note: "UPCitemdb could only identify this product by name — no database has its ingredients yet, so there is no verdict until the label on the pack is scanned."
+      };
+    })
+    .catch(function () { return null; });
+}
+
+function lookupBarcode(barcode) {
+  // 1a) A label verdict saved on this device for this barcode.
+  var saved = savedVerdicts[barcode];
+  if (saved) {
+    return Promise.resolve({
+      status: "found", barcode: barcode, product_name: saved.product_name, brand: saved.brand || "",
+      image_url: null, ingredients_text: saved.ingredients_text || "", verdict: saved.verdict,
+      haram: saved.haram || [], doubtful: saved.doubtful || [], meat: saved.meat || [],
+      certifier: saved.certifier || null, source_kind: "label_device", price: null, source_url: null,
+      source_note: "This verdict was read from this pack's label on this device and saved here — it answers instantly, with no database lookup."
+    });
+  }
+  // 1b) Label-scan verdicts bundled from the original app's records —
+  //     the stored verdict and matched terms, exactly as saved there.
+  for (var i = 0; i < LABEL_PRODUCTS.length; i++) {
+    if (LABEL_PRODUCTS[i].b === barcode) {
+      var lp = LABEL_PRODUCTS[i];
+      return Promise.resolve({
+        status: "found", barcode: barcode, product_name: lp.n || "Unnamed product", brand: "",
+        image_url: null, ingredients_text: lp.i || "", verdict: lp.v,
+        haram: lp.ha || [], doubtful: lp.do || [], meat: lp.me || [], certifier: null,
+        source_kind: "label", price: null, source_url: null, label_date: lp.d || null,
+        source_note: "Read from the ingredients printed on the pack and saved in this app, so this barcode answers instantly next time."
+      });
+    }
+  }
+  // 1c) Database answers saved in the original app (its lookup cache):
+  //     a complete earlier result for this barcode, matched terms and
+  //     product photo included, answering before any live database.
+  for (var c = 0; c < CACHED_PRODUCTS.length; c++) {
+    if (CACHED_PRODUCTS[c].b === barcode) {
+      var cp = CACHED_PRODUCTS[c];
+      return Promise.resolve({
+        status: "found", barcode: barcode, product_name: cp.n || "Unnamed product", brand: cp.br || "",
+        image_url: cp.img || null, ingredients_text: cp.i || "", verdict: cp.v,
+        haram: cp.ha || [], doubtful: cp.do || [], meat: cp.me || [], certifier: null,
+        source_kind: "cache", price: cp.price || null, source_url: null,
+        source_note: "Product data: Open Food Facts — the open food database, updated daily by its contributors."
+      });
+    }
+  }
+  // 1d) The bundled catalogue (certifier lists + konbini product pages), by barcode.
+  for (var j = 0; j < CATALOG.length; j++) {
+    var row = CATALOG[j];
+    if (row.b && row.b === barcode) {
+      var cj = judge(row.i || "", row.v === "certified");
+      return Promise.resolve({
+        status: "found", barcode: barcode, product_name: row.n, brand: row.br || "",
+        image_url: null, ingredients_text: row.i || "",
+        verdict: row.v, haram: cj.haram, doubtful: cj.doubtful, meat: cj.meat,
+        certifier: row.c || null,
+        source_kind: row.s === "certifier_list" ? "certifier_list" : "konbini",
+        price: null, source_url: row.u || null,
+        source_note: row.s === "certifier_list"
+          ? "Stored from the published certified list of " + (row.c || "a recognised certifier") + ". The certifier's mark on the pack is what certifies it — this app only reports the listing."
+          : "Ingredient information from the maker's official konbini product page, checked with the same rules as the printed label."
+      });
+    }
+  }
+  // 2) Live Open Food Facts, then Open Beauty Facts. 3) UPCitemdb (name only).
+  return lookupFromFacts("world.openfoodfacts.org", barcode)
+    .then(function (r) { return r || lookupFromFacts("world.openbeautyfacts.org", barcode); })
+    .then(function (r) { return r || lookupFromUpcItemDb(barcode); })
+    .then(function (r) {
+      if (r) return r;
+      return {
+        status: "not_found", barcode: barcode, product_name: "Unknown product",
+        brand: "", image_url: null, ingredients_text: "", verdict: "unknown",
+        haram: [], doubtful: [], meat: [], certifier: null, source_kind: "off", price: null, source_url: null,
+        source_note: ""
+      };
+    });
+}
+
+/* ---------------- History ---------------- */
+function addHistory(r) {
+  historyList.unshift({
+    ts: Date.now(),
+    name: r.product_name || "Unnamed product",
+    brand: r.brand || "",
+    barcode: r.barcode || null,
+    verdict: r.verdict,
+    labelCheck: !r.barcode,
+    result: r
+  });
+  if (historyList.length > 30) historyList.length = 30;
+  saveHistoryStore();
+  updateBadges();
+}
+function renderHistory() {
+  var n = historyList.length;
+  $("history-sub").textContent = n > 0
+    ? n + " recent checks — tap one to check it again."
+    : "Everything you scan or check collects here.";
+  $("history-clear-wrap").hidden = n === 0;
+  $("history-empty").hidden = n !== 0;
+  $("history-list").innerHTML = historyList.map(function (h, i) {
+    var m = VERDICTS[h.verdict];
+    var sub = esc(m.label) + (h.brand ? " · " + esc(h.brand) : "") + (h.labelCheck ? " · label check" : "");
+    return '<button class="history-row" type="button" data-history="' + i + '">' +
+      '<span class="hicon" style="background:' + m.bg + ";color:" + m.color + '">' +
+      ICONS[h.verdict].replace('width="26" height="26"', 'width="21" height="21"') + "</span>" +
+      '<span class="grow"><span class="hname">' + esc(h.name) + '</span><span class="hsub" style="display:block">' + sub + "</span></span>" +
+      '<span class="hdate">' + formatDayMonth(h.ts) + "</span>" +
+      '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none;color:var(--faint)"><path d="M9 5l7 7-7 7"/></svg>' +
+      "</button>";
+  }).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-history]"), function (el) {
+    el.addEventListener("click", function () {
+      var h = historyList[Number(el.getAttribute("data-history"))];
+      if (!h) return;
+      selectTab("scan");
+      if (h.barcode) runBarcodeLookup(h.barcode);
+      else if (h.result) showResult(h.result);
+    });
+  });
+}
+$("btn-history-clear").addEventListener("click", function () {
+  historyList = [];
+  saveHistoryStore();
+  updateBadges();
+  renderHistory();
+});
+$("btn-history-scan").addEventListener("click", function () { selectTab("scan"); });
+
+/* ---------------- Result rendering ---------------- */
+var lastBarcode = null;
+function hitGroupHtml(title, hits, color) {
+  if (!hits || !hits.length) return "";
+  var h = '<div class="hit-group"><h3 style="color:' + color + '">' + esc(title) + "</h3>";
+  hits.forEach(function (hit) {
+    h += '<div class="hit"><div class="term">' + esc(hit.term) + '</div><div class="matched">Matched &ldquo;' + esc(hit.matched) + '&rdquo; on the label</div></div>';
+  });
+  return h + "</div>";
+}
+var BACK_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+
+function showResult(r) {
+  lastBarcode = r.barcode || lastBarcode;
+  var html = '<button class="back-btn" type="button" id="result-back">' + BACK_SVG + "Back</button>";
+  if (r.status === "not_found") {
+    html += '<div class="card rise-in" style="margin-top:12px">' +
+      '<h2>Not listed anywhere yet</h2>' +
+      '<p class="sub">Barcode ' + esc(r.barcode || "") + " isn't in Open Food Facts, Open Beauty Facts, UPCitemdb, the certifiers' published lists, or this app's own label-scan records. Most Japanese konbini products aren't listed anywhere — that says nothing about the product itself.</p>" +
+      '<p class="sub">The good news: every pack in Japan prints its full ingredient list (原材料名) by law. Photograph it and the check runs on the pack in your hand.</p>' +
+      '<button class="btn btn-primary btn-block" id="result-photo-label" type="button">Photo the ingredients label</button>' +
+      '<div style="margin-top:10px"><button class="btn btn-outline btn-block" id="result-type-label" type="button">Type or paste instead</button></div>' +
+      "</div>";
+  } else if (r.status === "error") {
+    html += '<div class="card rise-in" style="margin-top:12px">' +
+      '<h2>The database couldn\'t be reached</h2>' +
+      '<p class="sub">The live product databases didn\'t answer. Check your connection and try again — or check the ingredient label on the pack, which always works.</p>' +
+      '<button class="btn btn-primary btn-block" id="result-scan-again" type="button">Scan again</button>' +
+      '<div style="margin-top:10px"><button class="btn btn-outline btn-block" id="result-photo-label2" type="button">Photo label</button></div>' +
+      "</div>";
+  } else {
+    var m = VERDICTS[r.verdict];
+    html += '<div class="card rise-in" style="margin-top:12px">';
+    html += '<div class="verdict-banner" style="background:' + m.bg + '"><span class="medal" style="color:' + m.color + '">' + ICONS[r.verdict] +
+      '</span><span><span class="vlabel" style="color:' + m.color + '">' + esc(m.label) + '</span><span class="vshort">' + esc(m.short) + "</span></span></div>";
+    html += '<div class="product-head">';
+    if (r.image_url) {
+      html += '<img src="' + esc(r.image_url) + '" alt="" loading="lazy" onerror="this.remove()" />';
+    } else {
+      html += '<span class="product-ph"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5v14M7.5 5v14M11 5v14M14 5v14M17.5 5v14M21 5v14"/></svg></span>';
+    }
+    html += '<div class="grow"><p class="pname">' + esc(r.product_name) + "</p>";
+    if (r.brand) html += '<p class="pbrand">' + esc(r.brand) + "</p>";
+    var phrase = SOURCE_PHRASES[r.source_kind] || "checked just now";
+    if (r.source_kind === "label" && r.label_date) {
+      phrase = "from a label scan, " + formatCheckedDate(r.label_date);
+    }
+    html += '<p class="meta-line">' + (r.barcode ? "Barcode " + esc(r.barcode) + " · " : "") + esc(phrase) + "</p>";
+    if (r.verdict === "certified") {
+      html += '<p style="margin-top:9px"><span class="pill pill-lg" style="color:var(--clean);background:var(--clean-bg)">✓ Halal certified</span></p>';
+      if (r.certifier) html += '<p class="cert-line">On the certified list of ' + esc(r.certifier) + " — match its mark on the pack.</p>";
+    }
+    html += "</div></div>";
+    html += '<p class="guidance" style="background:' + m.bg + ';margin-top:16px">' + esc(m.guidance) + "</p>";
+    html += hitGroupHtml("HARAM — FOUND ON THE LABEL", r.haram, "var(--haram)");
+    html += hitGroupHtml("MEAT — NO HALAL CERTIFICATION", r.meat, "var(--meat)");
+    html += hitGroupHtml("DOUBTFUL — SOURCE NOT STATED", r.doubtful, "var(--doubtful)");
+    if (r.ingredients_text) {
+      var summary = r.fromPhoto ? "See the ingredient list as read from the photo" : "See the full ingredient list";
+      html += '<details class="ing-details"><summary>' + esc(summary) + '</summary><div class="ingredients-box">' + esc(r.ingredients_text) + "</div></details>";
+    }
+    if (r.savedForBarcode) {
+      html += '<p class="hint" style="margin-top:14px">Saved for barcode ' + esc(r.savedForBarcode) + " — the next scan of this product gets this verdict straight away. If the text was misread, correct it on the label check page and check again to update the saved verdict.</p>";
+    }
+    html += '<div style="margin-top:18px"><button class="btn btn-verdict btn-block" id="result-again" type="button" style="background:' + m.color + '">Scan another product</button></div>';
+    if (r.source_kind === "label" || r.source_kind === "label_device") {
+      html += '<div style="margin-top:10px"><button class="btn btn-outline btn-block" id="result-check-label" type="button">Check another label</button></div>';
+    }
+    if (r.source_note) {
+      html += '<p class="source-note">' + esc(r.source_note);
+      if (r.source_url) html += ' <a href="' + esc(r.source_url) + '" target="_blank" rel="noopener">See the source</a>';
+      html += "</p>";
+    }
+    html += "</div>";
+  }
+  $("scan-result").innerHTML = html;
+  showScanPage("scan-result");
+  $("result-back").addEventListener("click", function () { showScanPage("scan-home"); });
+  var again = $("result-again");
+  if (again) again.addEventListener("click", function () { showScanPage("scan-home"); });
+  var scanAgain = $("result-scan-again");
+  if (scanAgain) scanAgain.addEventListener("click", function () { openScanner("scan"); });
+  var pl = $("result-photo-label");
+  if (pl) pl.addEventListener("click", function () { openLabelOverlay({ barcode: r.barcode || null, meal: false }); });
+  var pl2 = $("result-photo-label2");
+  if (pl2) pl2.addEventListener("click", function () { openLabelOverlay({ barcode: r.barcode || null, meal: false }); });
+  var tl = $("result-type-label");
+  if (tl) tl.addEventListener("click", function () {
+    labelCtx = { barcode: r.barcode || null, meal: false };
+    syncLabelNote();
+    showScanPage("scan-label");
+  });
+  var cl = $("result-check-label");
+  if (cl) cl.addEventListener("click", function () {
+    labelCtx = { barcode: null, meal: false };
+    syncLabelNote();
+    showScanPage("scan-label");
+  });
+}
+
+function runBarcodeLookup(barcode) {
+  lastBarcode = barcode;
+  showScanPage("scan-loading");
+  $("loading-title").textContent = "Looking up " + barcode + "…";
+  lookupBarcode(barcode).then(function (r) {
+    addHistory(r);
+    showResult(r);
+  }).catch(function () {
+    showResult({
+      status: "error", barcode: barcode, product_name: "Lookup failed", brand: "", image_url: null,
+      ingredients_text: "", verdict: "unknown", haram: [], doubtful: [], meat: [], certifier: null,
+      source_kind: "off", source_note: "", source_url: null, price: null
+    });
+  });
+}
+
+/* ---------------- Scan home wiring ---------------- */
+$("manual-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var code = $("manual-input").value.replace(/\D/g, "");
+  if (!/^\d{8,18}$/.test(code)) {
+    $("manual-error").textContent = "Enter the digits under the barcode (8–18 numbers).";
+    return;
+  }
+  $("manual-error").textContent = "";
+  runBarcodeLookup(code);
+});
+if (storeGet("hij_tip_dismissed", false)) {
+  $("tip-card").hidden = true;
+} else {
+  $("tip-card").hidden = false;
+}
+$("tip-close").addEventListener("click", function () {
+  $("tip-card").hidden = true;
+  storeSet("hij_tip_dismissed", true);
+});
+$("btn-goto-guide").addEventListener("click", function () { showScanPage("scan-guide"); });
+$("btn-goto-label").addEventListener("click", function () {
+  labelCtx = { barcode: null, meal: false };
+  syncLabelNote();
+  showScanPage("scan-label");
+});
+$("btn-hero-label").addEventListener("click", function () { openLabelOverlay({ barcode: null, meal: false }); });
+$("btn-scan").addEventListener("click", function () { openScanner("scan"); });
+
+/* ---------------- Label check ---------------- */
+var labelCtx = { barcode: null, meal: false };
+var labelReturnTab = "scan";
+function syncLabelNote() {
+  var note = $("label-barcode-note");
+  if (!note) return;
+  if (labelCtx && labelCtx.barcode) {
+    note.textContent = "Checking barcode " + labelCtx.barcode + " — this verdict will be saved for that product, so it answers instantly next time.";
+    note.hidden = false;
+  } else {
+    note.hidden = true;
+    note.textContent = "";
+  }
+}
+
+function handleLabelText(text, name, fromPhoto) {
+  var r = resultFromIngredients(
+    name || (fromPhoto ? "Label from a photo" : "Ingredient label check"),
+    "", labelCtx.barcode, text, false, null, "label"
+  );
+  r.fromPhoto = !!fromPhoto;
+  if (labelCtx.meal) {
+    setCandidateFromLabel(r);
+    return;
+  }
+  if (labelCtx.barcode) {
+    savedVerdicts[labelCtx.barcode] = {
+      product_name: r.product_name, brand: "", ingredients_text: r.ingredients_text,
+      verdict: r.verdict, haram: r.haram, doubtful: r.doubtful, meat: r.meat, certifier: r.certifier
+    };
+    saveVerdictsStore();
+    r.savedForBarcode = labelCtx.barcode;
+  }
+  addHistory(r);
+  showResult(r);
+}
+
+$("btn-label-check").addEventListener("click", function () {
+  var text = $("label-text").value.trim();
+  if (!text) {
+    $("label-error").textContent = "Paste the ingredient list from the pack first.";
+    return;
+  }
+  $("label-error").textContent = "";
+  handleLabelText(text, $("label-name").value.trim(), false);
+});
+$("btn-label-photo").addEventListener("click", function () { openLabelOverlay(labelCtx); });
+
+/* Label photo overlay + OCR (Tesseract.js, loaded on demand) */
+var tesseractLoading = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  if (tesseractLoading) return tesseractLoading;
+  tesseractLoading = new Promise(function (resolve, reject) {
+    var s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js";
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+  return tesseractLoading;
+}
+function setLabelStatus(msg, isErr) {
+  var el = $("label-ocr-status");
+  el.textContent = msg;
+  el.classList.toggle("err", !!isErr);
+}
+function openLabelOverlay(ctx) {
+  labelCtx = ctx || { barcode: null, meal: false };
+  labelReturnTab = labelCtx.meal ? "meal" : "scan";
+  setLabelStatus("", false);
+  $("label-overlay").hidden = false;
+}
+function closeLabelOverlay() { $("label-overlay").hidden = true; }
+$("label-overlay-close").addEventListener("click", closeLabelOverlay);
+$("label-take-photo").addEventListener("click", function () { $("label-photo-capture").click(); });
+$("label-use-photo").addEventListener("click", function () { $("label-photo-pick").click(); });
+
+function looksLikeIngredients(text) {
+  if (/原材料/.test(text)) return true;
+  return text.length >= 10 && /[、,，・\/]/.test(text);
+}
+function ocrLabelFile(file) {
+  if (!file) return;
+  setLabelStatus("Reading the label — this can take up to a minute…", false);
+  loadTesseract()
+    .then(function () {
+      return window.Tesseract.recognize(file, "jpn+eng", {
+        logger: function (m) {
+          if (m.status === "recognizing text") {
+            setLabelStatus("Reading the label… " + Math.round((m.progress || 0) * 100) + "%", false);
+          }
+        }
+      });
+    })
+    .then(function (out) {
+      var text = (out.data.text || "").replace(/[ \t]+\n/g, "\n").trim();
+      if (!looksLikeIngredients(text)) {
+        setLabelStatus("No ingredient list could be read in that photo. Take a new photo closer up, so the 原材料名 text fills the photo, kept flat and sharp, and try again.", true);
+        if (labelCtx.meal) {
+          setMealNote("No ingredient list could be read in that photo. Take a new photo closer up, so the 原材料名 fills the photo, kept flat and sharp, and try again.", labelCtx.barcode);
+        }
+        return;
+      }
+      closeLabelOverlay();
+      handleLabelText(text, "", true);
+    })
+    .catch(function () {
+      setLabelStatus("The label reader couldn't start — check your connection and try again, or type the ingredients instead.", true);
+    });
+}
+$("label-photo-capture").addEventListener("change", function () { ocrLabelFile(this.files && this.files[0]); this.value = ""; });
+$("label-photo-pick").addEventListener("change", function () { ocrLabelFile(this.files && this.files[0]); this.value = ""; });
+
+/* ---------------- Barcode scanner (ZXing) ---------------- */
+var codeReader = null;
+var scanActive = false;
+var scanCtx = "scan";
+var scanNoticeTimer = null;
+var torchOn = false;
+var videoTrack = null;
+
+function ensureReader() {
+  if (codeReader) return codeReader;
+  var hints = new Map();
+  if (window.ZXing && window.ZXing.DecodeHintType && window.ZXing.BarcodeFormat) {
+    var F = window.ZXing.BarcodeFormat;
+    hints.set(window.ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF]);
+    hints.set(window.ZXing.DecodeHintType.TRY_HARDER, true);
+  }
+  codeReader = new window.ZXing.BrowserMultiFormatReader(hints);
+  return codeReader;
+}
+function stopScanner() {
+  scanActive = false;
+  if (scanNoticeTimer) { clearTimeout(scanNoticeTimer); scanNoticeTimer = null; }
+  if (codeReader) { try { codeReader.reset(); } catch (e) {} }
+  videoTrack = null;
+  torchOn = false;
+  $("scanner-overlay").hidden = true;
+}
+function onBarcodeScanned(code) {
+  if (!scanActive && $("scanner-overlay").hidden) return;
+  var ctx = scanCtx;
+  stopScanner();
+  if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+  var digits = String(code || "").replace(/\D/g, "");
+  if (!digits) return;
+  if (ctx === "meal") mealBarcodeLookup(digits);
+  else runBarcodeLookup(digits);
+}
+function showScannerError(title, text) {
+  scanActive = false;
+  if (scanNoticeTimer) { clearTimeout(scanNoticeTimer); scanNoticeTimer = null; }
+  $("scanner-error-title").textContent = title;
+  $("scanner-error-text").textContent = text;
+  $("scanner-error").hidden = false;
+  $("scanner-viewfinder").hidden = true;
+}
+function openScanner(ctx) {
+  scanCtx = ctx || "scan";
+  $("scanner-overlay").hidden = false;
+  $("scanner-error").hidden = true;
+  $("scanner-viewfinder").hidden = false;
+  $("scanner-notice").hidden = true;
+  $("scanner-photo-status").textContent = "";
+  $("scanner-torch-btn").hidden = true;
+  $("scanner-hint").textContent = "Hold the barcode inside the frame, steady, in good light.";
+  if (!window.ZXing || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showScannerError("No camera available", "This browser can't use a camera here. Use a photo of the barcode, or type the digits instead.");
+    return;
+  }
+  scanActive = true;
+  var reader = ensureReader();
+  reader.decodeFromConstraints(
+    { video: { facingMode: { ideal: "environment" } } },
+    "scanner-video",
+    function (result) {
+      if (!scanActive) return;
+      if (result) onBarcodeScanned(result.getText());
+    }
+  ).then(function () {
+    var video = $("scanner-video");
+    if (video && video.srcObject) {
+      var tracks = video.srcObject.getVideoTracks();
+      if (tracks && tracks[0]) {
+        videoTrack = tracks[0];
+        try {
+          var caps = videoTrack.getCapabilities ? videoTrack.getCapabilities() : null;
+          if (caps && caps.torch) $("scanner-torch-btn").hidden = false;
+        } catch (e) {}
+      }
+    }
+  }).catch(function (err) {
+    if (err && (err.name === "NotAllowedError" || err.name === "SecurityError")) {
+      showScannerError("Camera access was blocked", "Allow the camera for this page in your browser settings — or use a photo of the barcode, or type the digits instead.");
+    } else if (err && (err.name === "NotFoundError" || err.name === "OverconstrainedError")) {
+      showScannerError("No camera found", "This device doesn't seem to have a camera available. Use a photo of the barcode, or type the digits instead.");
+    } else {
+      showScannerError("The camera couldn't be opened", "Something stopped the camera from starting. Use a photo of the barcode, or type the digits instead.");
+    }
+  });
+  scanNoticeTimer = setTimeout(function () {
+    if (scanActive) $("scanner-notice").hidden = false;
+  }, 6000);
+}
+$("scanner-close").addEventListener("click", stopScanner);
+$("scanner-notice-btn").addEventListener("click", function () {
+  var meal = scanCtx === "meal";
+  stopScanner();
+  openLabelOverlay({ barcode: null, meal: meal });
+});
+$("scanner-torch-btn").addEventListener("click", function () {
+  if (!videoTrack) return;
+  torchOn = !torchOn;
+  videoTrack.applyConstraints({ advanced: [{ torch: torchOn }] }).catch(function () { torchOn = false; });
+  this.textContent = torchOn ? "🔦 Torch on" : "🔦 Torch";
+});
+function useBarcodePhoto() { $("scanner-photo-input").click(); }
+$("scanner-photo-btn").addEventListener("click", useBarcodePhoto);
+$("scanner-error-photo").addEventListener("click", useBarcodePhoto);
+$("scanner-error-type").addEventListener("click", function () {
+  var meal = scanCtx === "meal";
+  stopScanner();
+  if (meal) {
+    $("meal-scan-status").textContent = "No camera here — use “Use a photo” in the scanner, or check the barcode on the Scan tab.";
+  } else {
+    $("manual-input").focus();
+  }
+});
+$("scanner-photo-input").addEventListener("change", function () {
+  var file = this.files && this.files[0];
+  this.value = "";
+  if (!file) return;
+  if (!window.ZXing) return;
+  var status = $("scanner-photo-status");
+  status.textContent = "";
+  var url = URL.createObjectURL(file);
+  var img = new Image();
+  img.onload = function () {
+    ensureReader().decodeFromImageElement(img)
+      .then(function (result) {
+        URL.revokeObjectURL(url);
+        onBarcodeScanned(result.getText());
+      })
+      .catch(function () {
+        URL.revokeObjectURL(url);
+        status.textContent = "No barcode could be read in that photo. Try a clearer photo, or type the digits.";
+      });
+  };
+  img.onerror = function () {
+    URL.revokeObjectURL(url);
+    status.textContent = "That photo couldn't be opened. Try another, or type the digits.";
+  };
+  img.src = url;
+});
+
+/* ---------------- Meal builder ---------------- */
+var basket = storeGet("hij_basket", []);
+var mealSettings = { budget: 800, place: "konbini", mode: "nocook" };
+var candidate = null;
+
+function saveBasket() { storeSet("hij_basket", basket); }
+function fmtYen(n) { return "¥" + Number(n || 0).toLocaleString("en-US"); }
+function parsePrice(v) {
+  var n = parseInt(String(v == null ? "" : v).replace(/[^\d]/g, ""), 10);
+  return isNaN(n) || n <= 0 ? null : n;
+}
+
+/* =====================================================================
+   Meal builder — ported rule for rule from the original app: the same
+   taste rules, slot/kind classifiers, dish templates, role matching
+   and plan builder, so a basket produces the same meal here as there.
+   Taste is inferred from the flavour and category words printed on
+   the pack (Japanese + English, name and ingredient list) — guidance
+   from the label's own words, not reviews.
+   ===================================================================== */
+var TASTE_RULES = [
+  { patterns: [/カレー/, /curry/i], note: "Warm curry spices", score: 3, reason: "curry flavour" },
+  { patterns: [/タンドリー/, /tandoori/i], note: "Smoky tandoori-style seasoning", score: 3, reason: "tandoori style" },
+  { patterns: [/マサラ/, /masala/i, /ガラム/], note: "Masala spice blend", score: 3, reason: "masala spices" },
+  { patterns: [/ビリヤニ/, /biryani/i], note: "Biryani-style spiced rice", score: 3, reason: "biryani-style rice" },
+  { patterns: [/ラッシー/, /lassi/i], note: "Lassi — a sweet, cooling yoghurt drink", score: 3, reason: "lassi, the classic partner for spicy food" },
+  { patterns: [/チャイ/, /chai/i], note: "Chai-style spiced tea", score: 3, reason: "chai-style tea" },
+  { patterns: [/レンズ豆/, /ダル/, /\bdal\b/i, /lentil/i, /ひよこ豆/, /chickpea/i], note: "Lentil / dal base", score: 3, reason: "dal-style lentils" },
+  { patterns: [/辛/, /spicy/i, /唐辛子/, /chilli/i, /chili/i, /ラー油/], note: "A real chilli kick", score: 3, reason: "proper heat" },
+  { patterns: [/ケバブ/, /kebab/i], note: "Kebab-style grilled flavour", score: 2, reason: "kebab style" },
+  { patterns: [/サモサ/, /samosa/i], note: "Samosa-style snack", score: 2, reason: "samosa style" },
+  { patterns: [/ヨーグルト/, /yoghurt/i, /yogurt/i], note: "Tangy yoghurt", score: 2, reason: "yoghurt to cool the spice" },
+  { patterns: [/ナン/, /naan/i], note: "Naan-style bread", score: 2, reason: "naan-style bread" },
+  { patterns: [/おにぎり/, /ご飯/, /チャーハン/, /\brice\b/i], note: "Rice-based and filling", score: 2, reason: "rice-based, like a home meal" },
+  { patterns: [/生姜/, /ginger/i], note: "Warm ginger", score: 1, reason: "ginger warmth" },
+  { patterns: [/にんにく/, /garlic/i], note: "Garlicky depth", score: 1, reason: "garlic depth" },
+  { patterns: [/クリーミー/, /クリーム/, /creamy/i], note: "Creamy and mild" },
+  { patterns: [/チーズ/, /cheese/i], note: "Cheesy richness" },
+  { patterns: [/チョコ/, /chocolate/i, /ココア/, /cocoa/i], note: "Chocolatey" },
+  { patterns: [/コーヒー/, /coffee/i], note: "Roasted coffee depth" },
+  { patterns: [/醤油/, /soy sauce/i], note: "Savoury soy depth" },
+  { patterns: [/味噌/, /miso/i], note: "Deep miso umami" },
+  { patterns: [/ごま/, /sesame/i], note: "Nutty sesame" },
+  { patterns: [/レモン/, /lemon/i, /梅/, /酢/, /sour/i, /酸味/], note: "Tangy, sour edge" },
+  { patterns: [/甘/, /sweet/i, /はちみつ/, /honey/i], note: "Sweet-leaning" }
+];
+function tasteProfile(name, ingredientsText, slot) {
+  var text = (name || "") + "\n" + (ingredientsText || "");
+  var notes = [], reasons = [], score = 0;
+  TASTE_RULES.forEach(function (rule) {
+    var hit = rule.patterns.some(function (p) { return p.test(text); });
+    if (hit) {
+      if (notes.indexOf(rule.note) === -1) notes.push(rule.note);
+      if (rule.score) score += rule.score;
+      if (rule.reason && reasons.indexOf(rule.reason) === -1) reasons.push(rule.reason);
+    }
+  });
+  if (notes.length === 0) {
+    notes.push(slot === "drink"
+      ? "Light refreshment — no strong flavour words on the label"
+      : slot === "main"
+        ? "Savoury and filling — no strong flavour words on the label"
+        : "Mild side flavour — no strong flavour words on the label");
+  }
+  return { notes: notes.slice(0, 2), score: score, reasons: reasons };
+}
+function tasteText(item) {
+  return (item.tastes && item.tastes.length ? item.tastes : ["Mild — no strong flavour words on the label"]).join(" · ");
+}
+
+var DRINK_PATTERNS = [/ドリンク/, /飲料/, /ジュース/, /お茶/, /緑茶/, /紅茶/, /麦茶/, /コーヒー/, /ラッシー/, /チャイ/, /牛乳/, /ミルク/, /炭酸/, /ソーダ/, /スムージー/, /\btea\b/i, /\bcoffee\b/i, /\bjuice\b/i, /\bsoda\b/i, /\bcola\b/i, /\bmilk\b/i, /\blassi\b/i, /\bchai\b/i, /\bwater\b/i, /ミネラルウォーター/];
+var SIDE_PATTERNS = [/サラダ/, /スープ/, /味噌汁/, /ヨーグルト/, /フルーツ/, /果物/, /デザート/, /プリン/, /ゼリー/, /ナッツ/, /チーズ/, /漬物/, /ポテトチップ/, /\bsalad\b/i, /\bsoup\b/i, /\byoghurt\b/i, /\byogurt\b/i, /\bfruit\b/i, /\bdessert\b/i, /\bpudding\b/i, /\bcheese\b/i, /\bnuts\b/i];
+function classifySlot(name, ingredientsText) {
+  var text = (name || "") + "\n" + (ingredientsText || "").slice(0, 200);
+  if (DRINK_PATTERNS.some(function (p) { return p.test(text); })) return "drink";
+  if (SIDE_PATTERNS.some(function (p) { return p.test(name || ""); })) return "side";
+  return "main";
+}
+/* Ready-to-eat vs raw ingredient, judged from the product name (the
+   user can override it in the basket — a boiled egg is ready, plain
+   eggs are an ingredient). Ready patterns win first. */
+var READY_NAME_PATTERNS = [/おにぎり/, /弁当/, /サンド/, /サラダ/, /ゆで卵/, /煮卵/, /パン/, /ドリンク/, /飲料/, /ジュース/, /お茶/, /緑茶/, /紅茶/, /コーヒー/, /ラッシー/, /チャイ/, /牛乳/, /ヨーグルト/, /プリン/, /ゼリー/, /惣菜/, /唐揚げ/, /焼き/];
+var RAW_NAME_PATTERNS = [/精肉/, /切り身/, /ひき肉/, /挽肉/, /生肉/, /もも肉/, /むね肉/, /手羽/, /ルー/, /ルウ/, /精米/, /小麦粉/, /玉ねぎ/, /じゃがいも/, /にんじん/, /キャベツ/, /なす/, /ピーマン/, /ほうれん草/, /ブロッコリー/, /ねぎ/, /にんにく/, /生姜/, /唐辛子/, /トマト/, /卵/, /鶏肉/, /牛肉/, /羊肉/, /レンズ豆/, /ひよこ豆/];
+function classifyKind(name) {
+  if (READY_NAME_PATTERNS.some(function (p) { return p.test(name || ""); })) return "ready";
+  if (RAW_NAME_PATTERNS.some(function (p) { return p.test(name || ""); })) return "raw";
+  return "ready";
+}
+
+/* Baskets saved by earlier versions of this page: recompute the taste
+   profile in the original app's terms and map the old "ingredient"
+   kind onto "raw". */
+basket.forEach(function (item) {
+  if (item.kind === "ingredient") item.kind = "raw";
+  if (item.kind !== "raw" && item.kind !== "ready") item.kind = "ready";
+  var tp = tasteProfile(item.name, item.ingredients || "", item.slot || "main");
+  item.tastes = tp.notes;
+  item.tasteScore = tp.score;
+  item.tasteReasons = tp.reasons;
+});
+
+var EXCLUSION = {
+  haram: "Haram ingredient found — never included in a meal",
+  meat_uncertified: "Meat with no halal certification — excluded; most Muslims avoid uncertified meat",
+  doubtful: "Doubtful ingredient — excluded until its source is checked",
+  unknown: "No ingredient list checked yet — can't be included"
+};
+var RAW_NOCOOK_REASON = "A raw ingredient — it needs cooking, and this is a no-cook meal. Switch to “Cook at home” to build a dish with it";
+function exclusionReason(item) {
+  if (EXCLUSION[item.verdict]) return EXCLUSION[item.verdict];
+  if (!(item.price > 0)) return "No price yet — add the shelf-tag price to include it";
+  return null;
+}
+function isEligible(item) { return !exclusionReason(item); }
+
+var PLACE_LABELS = { konbini: "Konbini", supermarket: "Supermarket", other: "Other shop" };
+var mealLabelFor = null;
+function setMealNote(text, labelFor) {
+  mealLabelFor = labelFor || null;
+  $("meal-scan-status").textContent = text || "";
+  $("meal-note-action").hidden = !mealLabelFor;
+}
+$("btn-meal-note-label").addEventListener("click", function () {
+  if (mealLabelFor) openLabelOverlay({ barcode: mealLabelFor, meal: true });
+});
+
+function mealBarcodeLookup(barcode) {
+  setMealNote("Looking up " + barcode + "…", null);
+  lookupBarcode(barcode).then(function (r) {
+    if (r.status === "not_found") {
+      setMealNote("Barcode " + barcode + " isn't listed anywhere yet. Scan the ingredients label on the pack instead — it can still join your meal.", barcode);
+      return;
+    }
+    setMealNote("", null);
+    addHistory(r);
+    setCandidate(r);
+  }).catch(function () {
+    setMealNote("The database couldn't be reached. Try again, or scan the label on the pack instead.", null);
+  });
+}
+function makeCandidate(name, brand, barcode, verdict, certifier, ingredients, price, priceFromDb) {
+  var slot = classifySlot(name, ingredients);
+  var tp = tasteProfile(name, ingredients, slot);
+  return {
+    name: name || "Unnamed product", brand: brand || "", barcode: barcode || null,
+    verdict: verdict, certifier: certifier || null, ingredients: ingredients || "",
+    tastes: tp.notes, tasteScore: tp.score, tasteReasons: tp.reasons,
+    slot: slot, kind: classifyKind(name), price: price || null, priceFromDb: !!priceFromDb
+  };
+}
+function setCandidate(r) {
+  candidate = makeCandidate(r.product_name, r.brand, r.barcode, r.verdict, r.certifier, r.ingredients_text, r.price, !!r.price);
+  renderCandidate();
+}
+function setCandidateFromLabel(r) {
+  if (labelCtx.barcode) {
+    savedVerdicts[labelCtx.barcode] = {
+      product_name: r.product_name, brand: "", ingredients_text: r.ingredients_text,
+      verdict: r.verdict, haram: r.haram, doubtful: r.doubtful, meat: r.meat, certifier: r.certifier
+    };
+    saveVerdictsStore();
+    r.barcode = labelCtx.barcode;
+  }
+  addHistory(r);
+  var generic = !r.product_name || r.product_name === "Label from a photo" || r.product_name === "Ingredient label check";
+  candidate = makeCandidate(generic ? "Item from a label scan" : r.product_name, "", r.barcode, r.verdict, r.certifier, r.ingredients_text, null, false);
+  setMealNote("", null);
+  renderCandidate();
+  showMealPage("meal-main");
+}
+var PRICE_CHIPS = [108, 128, 158, 198, 248, 298, 398, 498];
+function renderCandidate() {
+  var box = $("meal-candidate");
+  if (!candidate) { box.innerHTML = ""; return; }
+  var c = candidate;
+  var warn = "";
+  if (c.verdict === "haram" || c.verdict === "doubtful" || c.verdict === "meat_uncertified") {
+    warn = '<p style="font-size:14.5px; font-weight:600; line-height:1.55; margin-top:8px; color:' + VERDICTS[c.verdict].color + '">' +
+      esc(EXCLUSION[c.verdict]) + " — you can still add it to the basket, but it won't be put in the meal.</p>";
+  }
+  var chips = PRICE_CHIPS.map(function (p) {
+    return '<button class="chip" type="button" data-cand-price="' + p + '">¥' + p + "</button>";
+  }).join("");
+  box.innerHTML =
+    '<div class="card rise-in">' +
+    '<h2 style="font-size:13px; letter-spacing:0.06em; font-family:inherit; font-weight:800">ADD TO YOUR BASKET</h2>' +
+    '<label class="flabel" for="cand-name" style="margin-top:10px">Product</label>' +
+    '<input class="field" id="cand-name" value="' + esc(c.name) + '" autocomplete="off" />' +
+    (c.brand ? '<p class="hint" style="margin-top:6px">' + esc(c.brand) + "</p>" : "") +
+    '<p style="margin-top:10px">' + pillHtml(c.verdict, true) + "</p>" +
+    '<p style="font-size:14.5px; margin-top:8px">Tastes like: ' + esc(tasteText(c)) + "</p>" +
+    warn +
+    '<div class="row" style="margin-top:14px">' +
+    '<span><label class="flabel" for="cand-slot">Meal slot</label>' +
+    '<select class="mini-select" id="cand-slot" style="width:100%">' +
+    '<option value="main"' + (c.slot === "main" ? " selected" : "") + '>Main</option>' +
+    '<option value="side"' + (c.slot === "side" ? " selected" : "") + '>Side</option>' +
+    '<option value="drink"' + (c.slot === "drink" ? " selected" : "") + '>Drink</option></select></span>' +
+    '<span><label class="flabel" for="cand-kind">Type</label>' +
+    '<select class="mini-select" id="cand-kind" style="width:100%">' +
+    '<option value="ready"' + (c.kind === "ready" ? " selected" : "") + '>Ready to eat</option>' +
+    '<option value="raw"' + (c.kind === "raw" ? " selected" : "") + '>Ingredient (to cook)</option></select></span>' +
+    "</div>" +
+    '<label class="flabel" for="cand-price" style="margin-top:14px">Price — read it off the shelf tag</label>' +
+    '<div class="yen-wrap"><span class="yen-sign">¥</span><input class="field" id="cand-price" type="number" inputmode="numeric" min="0" placeholder="e.g. 198" value="' + (c.price || "") + '" /></div>' +
+    '<div class="chips">' + chips + "</div>" +
+    (c.priceFromDb ? '<p class="hint" style="margin-top:8px">Price filled in from Open Food Facts — change it if the shelf tag in this shop says different.</p>' : "") +
+    '<div class="row" style="margin-top:14px">' +
+    '<button class="btn btn-primary" id="cand-add" type="button">Add to basket</button>' +
+    '<button class="btn btn-outline" id="cand-skip" type="button">Skip</button>' +
+    "</div></div>";
+  Array.prototype.forEach.call(box.querySelectorAll("[data-cand-price]"), function (el) {
+    el.addEventListener("click", function () { $("cand-price").value = el.getAttribute("data-cand-price"); });
+  });
+  $("cand-add").addEventListener("click", function () {
+    candidate.name = $("cand-name").value.trim() || "Unnamed item";
+    candidate.slot = $("cand-slot").value;
+    candidate.kind = $("cand-kind").value;
+    var newPrice = parsePrice($("cand-price").value);
+    candidate.priceFromDb = candidate.priceFromDb && newPrice === candidate.price;
+    candidate.price = newPrice;
+    candidate.id = candidate.barcode ? "bc-" + candidate.barcode : Date.now() + "-" + Math.floor(Math.random() * 100000);
+    if (candidate.barcode) {
+      basket = basket.filter(function (i) { return i.barcode !== candidate.barcode; });
+    }
+    basket.push(candidate);
+    var addedPrice = candidate.price;
+    candidate = null;
+    saveBasket();
+    renderBasket();
+    renderCandidate();
+    updateBadges();
+    setMealNote(addedPrice ? "" : "Added — give it the shelf-tag price in the basket so it can join the meal.", null);
+  });
+  $("cand-skip").addEventListener("click", function () {
+    candidate = null;
+    renderCandidate();
+  });
+}
+
+function updateBasketCount() {
+  var count = $("basket-count");
+  count.hidden = basket.length === 0;
+  if (basket.length) {
+    var b = parsePrice($("meal-budget").value);
+    count.textContent = basket.length + (basket.length === 1 ? " item" : " items") + " · " + PLACE_LABELS[mealSettings.place] + (b ? " · budget " + fmtYen(b) : "");
+  }
+}
+function renderBasket() {
+  var list = $("basket-list");
+  $("basket-empty").hidden = basket.length > 0;
+  $("basket-empty").textContent = "Nothing scanned yet. Stand in the " + PLACE_LABELS[mealSettings.place].toLowerCase() + ", set your budget above, and scan the products you're choosing between — mains, sides and drinks.";
+  $("btn-build-meal").disabled = basket.length === 0;
+  updateBasketCount();
+  list.innerHTML = basket.map(function (item, i) {
+    var reason = exclusionReason(item);
+    var notes = "";
+    if (reason) {
+      notes += '<p class="bexcl">Left out of the meal — ' + esc(reason.charAt(0).toLowerCase() + reason.slice(1)) + "</p>";
+    } else if (mealSettings.mode === "nocook" && item.kind === "raw") {
+      notes += '<p class="btaste" style="font-weight:600">A raw ingredient — left out of a no-cook meal. Switch to “Cook at home” to build a dish with it.</p>';
+    }
+    if (item.priceFromDb && item.price > 0) {
+      notes += '<p class="btaste">Price from Open Food Facts — edit if the shelf tag differs</p>';
+    }
+    return '<div class="basket-row">' +
+      '<div style="display:flex; gap:8px; align-items:flex-start; justify-content:space-between">' +
+      '<span class="bname">' + esc(item.name) + "</span>" + pillHtml(item.verdict) + "</div>" +
+      '<p class="btaste">Tastes like: ' + esc(tasteText(item)) + "</p>" +
+      notes +
+      '<div class="basket-controls">' +
+      '<select class="mini-select" data-basket="' + i + '" data-field="slot" aria-label="Meal slot">' +
+      '<option value="main"' + (item.slot === "main" ? " selected" : "") + '>Main</option>' +
+      '<option value="side"' + (item.slot === "side" ? " selected" : "") + '>Side</option>' +
+      '<option value="drink"' + (item.slot === "drink" ? " selected" : "") + '>Drink</option></select>' +
+      '<select class="mini-select" data-basket="' + i + '" data-field="kind" aria-label="Type">' +
+      '<option value="ready"' + (item.kind === "ready" ? " selected" : "") + '>Ready to eat</option>' +
+      '<option value="raw"' + (item.kind === "raw" ? " selected" : "") + '>Ingredient</option></select>' +
+      '<input class="price-input" data-basket="' + i + '" data-field="price" type="number" inputmode="numeric" min="0" placeholder="¥ price" value="' + (item.price || "") + '" aria-label="Price in yen" />' +
+      '<button class="remove-btn" type="button" data-remove="' + i + '">Remove</button>' +
+      "</div></div>";
+  }).join("");
+  Array.prototype.forEach.call(list.querySelectorAll("[data-basket]"), function (el) {
+    el.addEventListener("change", function () {
+      var item = basket[Number(el.getAttribute("data-basket"))];
+      if (!item) return;
+      var field = el.getAttribute("data-field");
+      if (field === "price") { item.price = parsePrice(el.value); item.priceFromDb = false; }
+      else item[field] = el.value;
+      saveBasket();
+      renderBasket();
+    });
+  });
+  Array.prototype.forEach.call(list.querySelectorAll("[data-remove]"), function (el) {
+    el.addEventListener("click", function () {
+      basket.splice(Number(el.getAttribute("data-remove")), 1);
+      saveBasket();
+      renderBasket();
+      updateBadges();
+    });
+  });
+}
+$("btn-basket-clear").addEventListener("click", function () {
+  basket = [];
+  saveBasket();
+  renderBasket();
+  updateBadges();
+});
+$("btn-meal-scan").addEventListener("click", function () { openScanner("meal"); });
+$("btn-meal-label").addEventListener("click", function () { openLabelOverlay({ barcode: null, meal: true }); });
+
+/* Meal settings */
+function setModeNote() {
+  $("mode-note").textContent = mealSettings.mode === "cook"
+    ? "For a supermarket basket of raw ingredients: the app combines them into a dish to cook at home — a curry, biryani-style rice, dal or a stir-fry — with a short cooking outline."
+    : "Ready-to-eat items only, assembled as they are — onigiri, ready meals, salads, bread and drinks to pick up as one meal.";
+}
+function setMealScanSub() {
+  $("meal-scan-sub").textContent = "Everything for this meal comes from this one " + PLACE_LABELS[mealSettings.place].toLowerCase() + " trip. Scan each product you're considering — its halal verdict and taste come with it.";
+}
+Array.prototype.forEach.call(document.querySelectorAll("#budget-chips .chip"), function (el) {
+  el.addEventListener("click", function () {
+    $("meal-budget").value = el.getAttribute("data-budget");
+    syncBudgetChips();
+    $("budget-error").hidden = true;
+    updateBasketCount();
+  });
+});
+function syncBudgetChips() {
+  var v = $("meal-budget").value;
+  Array.prototype.forEach.call(document.querySelectorAll("#budget-chips .chip"), function (el) {
+    el.setAttribute("aria-pressed", el.getAttribute("data-budget") === v ? "true" : "false");
+  });
+}
+$("meal-budget").addEventListener("input", function () { syncBudgetChips(); $("budget-error").hidden = true; updateBasketCount(); });
+Array.prototype.forEach.call(document.querySelectorAll("#place-chips .chip"), function (el) {
+  el.addEventListener("click", function () {
+    mealSettings.place = el.getAttribute("data-place");
+    Array.prototype.forEach.call(document.querySelectorAll("#place-chips .chip"), function (c) {
+      c.setAttribute("aria-pressed", c === el ? "true" : "false");
+    });
+    setMealScanSub();
+    renderBasket();
+  });
+});
+Array.prototype.forEach.call(document.querySelectorAll("#mode-chips .chip"), function (el) {
+  el.addEventListener("click", function () {
+    mealSettings.mode = el.getAttribute("data-mode");
+    Array.prototype.forEach.call(document.querySelectorAll("#mode-chips .chip"), function (c) {
+      c.setAttribute("aria-pressed", c === el ? "true" : "false");
+    });
+    setModeNote();
+    renderBasket();
+  });
+});
+
+/* Meal planning */
+var SLOT_LABELS = { main: "Main", side: "Side", drink: "Drink" };
+function missingSlotHint(slot, place) {
+  var where = place === "konbini"
+    ? (slot === "drink" ? "the chilled drinks shelf" : "the shelves around you")
+    : place === "supermarket"
+      ? (slot === "drink" ? "the drinks aisle" : "the ready-meal and deli sections")
+      : "the shelves around you";
+  if (slot === "drink") return "No drink in your basket yet. Look on " + where + " for a lassi or an unsweetened chai-style tea — milk or plain water also work — and scan it before adding.";
+  if (slot === "main") return "No main in your basket yet. Look in " + where + " for a rice-based option — an onigiri, a curry-rice bento, or a biryani-style ready meal — and scan it.";
+  return "No side in your basket yet. Look in " + where + " for a yoghurt cup, a small salad, or a lentil or bean side to round the meal out — and scan it.";
+}
+
+/* Cook mode: combine raw ingredients into a dish. Roles are read off
+   the item's name and ingredient list, as in the original app. */
+var ROLE_PATTERNS = {
+  chicken: [/鶏肉/, /とり肉/, /チキン/, /chicken/i, /もも肉/, /むね肉/, /手羽/],
+  beef: [/牛肉/, /beef/i],
+  egg: [/卵/, /たまご/, /egg/i],
+  rice: [/米/, /ご飯/, /rice/i],
+  curry: [/カレー/, /curry/i, /ルー/, /ルウ/, /マサラ/, /masala/i, /ガラム/, /スパイス/, /spice/i],
+  lentil: [/レンズ豆/, /lentil/i, /ダル/, /\bdal\b/i, /ひよこ豆/, /chickpea/i],
+  onion: [/玉ねぎ/, /たまねぎ/, /onion/i, /ねぎ/],
+  potato: [/じゃがいも/, /potato/i, /ポテト/],
+  carrot: [/にんじん/, /carrot/i],
+  vegetable: [/野菜/, /キャベツ/, /cabbage/i, /なす/, /ピーマン/, /ほうれん草/, /ブロッコリー/, /vegetable/i],
+  garlic: [/にんにく/, /garlic/i],
+  chilli: [/唐辛子/, /chilli/i, /chili/i],
+  ginger: [/生姜/, /しょうが/, /ginger/i],
+  bread: [/パン/, /bread/i, /ナン/, /naan/i],
+  tomato: [/トマト/, /tomato/i]
+};
+var ROLE_SHOPPING_NAMES = {
+  chicken: "chicken", beef: "beef", egg: "eggs", rice: "rice",
+  curry: "curry roux or curry powder", lentil: "lentils", onion: "an onion",
+  potato: "potatoes", carrot: "carrots", vegetable: "vegetables",
+  garlic: "garlic", chilli: "chillies", ginger: "ginger",
+  bread: "naan or bread", tomato: "tomatoes"
+};
+function itemRoles(item) {
+  var text = (item.name || "") + "\n" + (item.ingredients || "");
+  var roles = {};
+  Object.keys(ROLE_PATTERNS).forEach(function (role) {
+    if (ROLE_PATTERNS[role].some(function (p) { return p.test(text); })) roles[role] = true;
+  });
+  return roles;
+}
+var DISH_TEMPLATES = [
+  {
+    name: "Biryani-style spiced rice", baseScore: 7,
+    required: ["rice", "chicken", "curry"], serve: null,
+    steps: [
+      "Fry the chicken pieces in a little oil with the spices until they colour.",
+      "Add the washed rice and water (about 1.5 cups of water per cup of rice), stir once.",
+      "Cover and cook on low heat for 15 minutes, then rest 10 minutes off the heat.",
+      "Fluff with a fork. A yoghurt drink or lassi on the side cools the spice."
+    ]
+  },
+  {
+    name: "Chicken curry", baseScore: 6,
+    required: ["chicken", "curry"],
+    serve: { roles: ["rice", "bread"], label: "rice or naan to serve it with" },
+    steps: [
+      "Cut the chicken (and any vegetables you have) into bite-size pieces.",
+      "Fry in a little oil until the chicken colours; add water and simmer 10 minutes.",
+      "Turn the heat off, stir in the curry roux or powder until it melts through, then simmer 5 more minutes.",
+      "Serve hot over rice or with naan."
+    ]
+  },
+  {
+    name: "Dal — spiced lentils", baseScore: 6,
+    required: ["lentil"],
+    serve: { roles: ["rice", "bread"], label: "rice or naan to serve it with" },
+    steps: [
+      "Rinse the lentils, then boil in plenty of water for 15–20 minutes until soft.",
+      "In a small pan, fry garlic, ginger and chilli (whatever you have) in a little oil until fragrant.",
+      "Stir the fried spices into the lentils with salt; simmer 5 more minutes.",
+      "Serve over rice or with naan."
+    ]
+  },
+  {
+    name: "Vegetable curry", baseScore: 5,
+    required: ["curry", "vegetable"],
+    serve: { roles: ["rice", "bread"], label: "rice or naan to serve it with" },
+    steps: [
+      "Cut the vegetables into bite-size pieces, hardest ones smallest.",
+      "Fry in a little oil for a few minutes, add water and simmer until tender.",
+      "Turn the heat off, stir in the curry roux or powder, then simmer 5 more minutes.",
+      "Serve hot over rice or with naan."
+    ]
+  },
+  {
+    name: "Chilli-garlic stir-fry", baseScore: 5,
+    required: ["garlic", "chilli"],
+    serve: { roles: ["rice", "bread"], label: "rice or naan to serve it with" },
+    steps: [
+      "Slice the garlic and chilli; cut everything else into bite-size pieces.",
+      "Fry garlic and chilli in oil on high heat for 30 seconds until fragrant.",
+      "Add the rest and stir-fry until cooked through; season with salt and soy sauce if you have it.",
+      "Serve hot over rice or with naan."
+    ]
+  },
+  {
+    name: "Egg fried rice", baseScore: 3,
+    required: ["rice", "egg"], serve: null,
+    steps: [
+      "Scramble the eggs in a little oil and set them aside.",
+      "Fry the rice in the same pan until hot and slightly crisp at the edges.",
+      "Fold the egg back in, season with salt (and chilli or garlic if you have them)."
+    ]
+  }
+];
+/* Matches dish templates against the halal-safe, priced raw
+   ingredients. A dish is only proposed when every essential is
+   actually in the basket; the closest partial match is returned
+   separately so the app can say what is still needed. */
+function pickDish(rawItems, budget) {
+  var withRoles = rawItems.map(function (item) { return { item: item, roles: itemRoles(item) }; });
+  var bestDish = null, bestAlmost = null;
+  DISH_TEMPLATES.forEach(function (template) {
+    var used = [], missing = [];
+    template.required.forEach(function (role) {
+      var cands = withRoles.filter(function (w) { return w.roles[role] && used.indexOf(w.item) === -1; });
+      cands.sort(function (a, b) { return (b.item.tasteScore - a.item.tasteScore) || (a.item.price - b.item.price); });
+      if (cands.length) used.push(cands[0].item);
+      else missing.push(role);
+    });
+    var presentScore = template.baseScore + used.reduce(function (s, i) { return s + i.tasteScore; }, 0);
+    if (missing.length > 0) {
+      if (used.length > 0 && (!bestAlmost || missing.length < bestAlmost.missing.length ||
+          (missing.length === bestAlmost.missing.length && presentScore > bestAlmost.score))) {
+        bestAlmost = { name: template.name, missing: missing.map(function (r) { return ROLE_SHOPPING_NAMES[r]; }), score: presentScore };
+      }
+      return;
+    }
+    var missingServe = null;
+    if (template.serve) {
+      var serveCands = withRoles.filter(function (w) {
+        return template.serve.roles.some(function (r) { return w.roles[r]; }) && used.indexOf(w.item) === -1;
+      });
+      serveCands.sort(function (a, b) { return a.item.price - b.item.price; });
+      if (serveCands.length) used.push(serveCands[0].item);
+      else missingServe = template.serve.label;
+    }
+    var cost = used.reduce(function (s, i) { return s + i.price; }, 0);
+    if (cost > budget) return;
+    var reasons = [];
+    used.forEach(function (i) {
+      (i.tasteReasons || []).forEach(function (r) { if (reasons.indexOf(r) === -1) reasons.push(r); });
+    });
+    var dish = { name: template.name, items: used, cost: cost, steps: template.steps, missingServe: missingServe, reasons: reasons, score: presentScore };
+    if (!bestDish || dish.score > bestDish.score || (dish.score === bestDish.score && dish.cost < bestDish.cost)) bestDish = dish;
+  });
+  return {
+    dish: bestDish ? { name: bestDish.name, items: bestDish.items, cost: bestDish.cost, steps: bestDish.steps, missingServe: bestDish.missingServe, reasons: bestDish.reasons } : null,
+    almost: bestAlmost ? { name: bestAlmost.name, missing: bestAlmost.missing } : null
+  };
+}
+/* Picks one main + one side + one drink from the halal-safe, priced
+   basket items, staying within budget and preferring the picks that
+   best suit an Indian / South Asian palate. No-cook mode uses
+   ready-to-eat items only; cook mode first builds a dish from the raw
+   ingredients (that dish is the main, ready items fill side and
+   drink), and falls back to a ready combination plus the closest
+   dish when no dish can be made. */
+function buildMealPlan(allItems, budget, mode) {
+  var excluded = [], eligible = [];
+  allItems.forEach(function (item) {
+    var reason = exclusionReason(item);
+    if (reason) excluded.push({ item: item, reason: reason });
+    else eligible.push(item);
+  });
+  var dish = null, almostDish = null, pool = eligible;
+  if (mode === "nocook") {
+    pool = [];
+    eligible.forEach(function (item) {
+      if (item.kind === "raw") excluded.push({ item: item, reason: RAW_NOCOOK_REASON });
+      else pool.push(item);
+    });
+  } else {
+    var picked = pickDish(eligible.filter(function (i) { return i.kind === "raw"; }), budget);
+    dish = picked.dish;
+    almostDish = picked.almost;
+    pool = eligible.filter(function (i) { return i.kind === "ready"; });
+  }
+  function bySlot(slot) {
+    return pool.filter(function (i) { return i.slot === slot; })
+      .sort(function (a, b) { return (b.tasteScore - a.tasteScore) || (a.price - b.price); });
+  }
+  var mains = dish ? [] : bySlot("main");
+  var sides = bySlot("side");
+  var drinks = bySlot("drink");
+  var slotBudget = budget - (dish ? dish.cost : 0);
+  var best = null;
+  var mainOpts = mains.length ? mains : [null];
+  var sideOpts = sides.length ? sides.concat([null]) : [null];
+  var drinkOpts = drinks.length ? drinks.concat([null]) : [null];
+  mainOpts.forEach(function (m) {
+    sideOpts.forEach(function (s) {
+      drinkOpts.forEach(function (d) {
+        var picks = [m, s, d];
+        var chosen = picks.filter(Boolean);
+        if (!chosen.length) return;
+        var total = chosen.reduce(function (sum, p) { return sum + p.price; }, 0);
+        if (total > slotBudget) return;
+        var score = chosen.reduce(function (sum, p) { return sum + p.tasteScore; }, 0);
+        var combo = { picks: picks, total: total, filled: chosen.length, score: score };
+        if (!best || combo.filled > best.filled ||
+            (combo.filled === best.filled && combo.score > best.score) ||
+            (combo.filled === best.filled && combo.score === best.score && combo.total < best.total)) {
+          best = combo;
+        }
+      });
+    });
+  });
+  function cheapestOf(list) {
+    return list.length ? Math.min.apply(null, list.map(function (i) { return i.price; })) : null;
+  }
+  var cm = cheapestOf(mains), cs = cheapestOf(sides), cd = cheapestOf(drinks);
+  var cheapestTotal = (cm !== null && cs !== null && cd !== null) ? cm + cs + cd : null;
+  var noCandidate = [];
+  if (mains.length === 0 && !dish) noCandidate.push("main");
+  if (sides.length === 0) noCandidate.push("side");
+  if (drinks.length === 0) noCandidate.push("drink");
+  if (!best) {
+    return {
+      mode: mode, main: null, side: null, drink: null, dish: dish, almostDish: almostDish,
+      total: dish ? dish.cost : 0, budget: budget,
+      missing: dish ? ["side", "drink"] : ["main", "side", "drink"],
+      noCandidate: noCandidate, excluded: excluded, cheapestTotal: cheapestTotal
+    };
+  }
+  var missing = [];
+  if (!best.picks[0] && !dish) missing.push("main");
+  if (!best.picks[1]) missing.push("side");
+  if (!best.picks[2]) missing.push("drink");
+  return {
+    mode: mode, main: best.picks[0], side: best.picks[1], drink: best.picks[2], dish: dish,
+    almostDish: almostDish, total: (dish ? dish.cost : 0) + best.total, budget: budget,
+    missing: missing, noCandidate: noCandidate, excluded: excluded, cheapestTotal: cheapestTotal
+  };
+}
+
+var PLAN_FOOTER = '<p class="hint" style="margin-top:14px; padding:0 2px">Only items with a clean or halal-certified verdict are ever put in a meal. Taste notes are guidance from the words on the label, not reviews — and the meal is a suggestion from what you scanned, not a certificate.</p>' +
+  '<div style="margin-top:14px"><button class="btn btn-primary btn-block" id="plan-more" type="button">Scan more items</button></div>';
+function finishPlan(html) {
+  $("meal-plan").innerHTML = html;
+  showMealPage("meal-plan");
+  var back = $("plan-back");
+  if (back) back.addEventListener("click", function () { showMealPage("meal-main"); });
+  var more = $("plan-more");
+  if (more) more.addEventListener("click", function () { showMealPage("meal-main"); });
+}
+function slotRowHtml(slot, item, plan) {
+  if (item) {
+    var h = '<div class="plan-item" style="display:block">' +
+      '<div style="display:flex; justify-content:space-between; gap:12px"><span style="font-size:12px; font-weight:800; letter-spacing:0.06em; color:var(--accent)">' + esc(SLOT_LABELS[slot].toUpperCase()) + '</span><span class="pip">' + fmtYen(item.price) + "</span></div>" +
+      '<div class="pin" style="margin-top:4px">' + esc(item.name) + "</div>" +
+      '<span class="pit">Tastes like: ' + esc(tasteText(item)) + "</span>";
+    if (item.tasteReasons && item.tasteReasons.length) {
+      h += '<span class="pit" style="color:var(--text); font-size:13.5px">For Indian taste buds: ' + esc(item.tasteReasons.join(", ")) + ".</span>";
+    }
+    return h + "</div>";
+  }
+  var hint = plan.noCandidate.indexOf(slot) !== -1
+    ? missingSlotHint(slot, mealSettings.place)
+    : "A " + SLOT_LABELS[slot].toLowerCase() + " was scanned, but it didn't fit within " + fmtYen(plan.budget) + " alongside the rest — scan a cheaper one or raise the budget.";
+  return '<div class="slot-missing"><div class="sm-t">' + esc(SLOT_LABELS[slot]) + ' — still missing</div><div class="sm-h">' + esc(hint) + "</div></div>";
+}
+function renderPlan(plan) {
+  var head = '<button class="back-btn" type="button" id="plan-back">' + BACK_SVG + "Back to basket</button>";
+  var anyPick = !!(plan.dish || plan.main || plan.side || plan.drink);
+  var title = plan.dish ? "Your dish to cook" : (anyPick && plan.missing.length === 0) ? "Your meal" : "The best meal from your basket";
+  var html = head + '<div class="card rise-in" style="margin-top:12px"><h2>' + esc(title) + "</h2>";
+  if (anyPick) {
+    html += '<p class="plan-total">' + fmtYen(plan.total) + " of " + fmtYen(plan.budget) + " — " + fmtYen(plan.budget - plan.total) + " left</p>";
+  } else {
+    html += '<p class="sub" style="margin-top:6px">Nothing in the basket could be put into a meal within ' + fmtYen(plan.budget) + "." +
+      (plan.cheapestTotal !== null ? " The cheapest full meal from your safe items comes to " + fmtYen(plan.cheapestTotal) + " — scan cheaper items or raise the budget." : "") + "</p>";
+  }
+  if (plan.mode === "cook" && !plan.dish && plan.almostDish) {
+    html += '<p style="font-size:14.5px; line-height:1.6; margin-top:12px"><strong>Almost a dish — ' + esc(plan.almostDish.name) + ":</strong> you still need " +
+      esc(plan.almostDish.missing.join(" and ")) + ". Scan " + (plan.almostDish.missing.length === 1 ? "it" : "them") + " into the basket and build again — nothing is added for you.</p>";
+  }
+  if (plan.dish) {
+    var d = plan.dish;
+    html += '<div style="border-bottom:1px solid var(--border); padding:14px 0 16px">' +
+      '<div style="display:flex; justify-content:space-between; gap:12px"><span style="font-size:12px; font-weight:800; letter-spacing:0.06em; color:var(--accent)">MAIN — COOK AT HOME</span><span class="pip">' + fmtYen(d.cost) + "</span></div>" +
+      '<h3 class="serif" style="font-size:22px; margin:6px 0 0">' + esc(d.name) + "</h3>" +
+      d.items.map(function (i) {
+        return '<div class="plan-item"><span class="pin">' + esc(i.name) + '</span><span class="pip">' + fmtYen(i.price) + "</span></div>";
+      }).join("");
+    if (d.reasons.length) {
+      html += '<p style="font-size:14.5px; margin-top:12px"><strong>For Indian taste buds:</strong> ' + esc(d.reasons.join(", ")) + ".</p>";
+    }
+    if (d.missingServe) {
+      html += '<div class="warn-box">You still need ' + esc(d.missingServe) + " — it's not in your basket, so it's not in the price above.</div>";
+    }
+    html += '<p style="font-weight:800; font-size:15px; margin:16px 0 0">How to cook it</p><ol class="dish-steps">' +
+      d.steps.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol></div>";
+  }
+  ["main", "side", "drink"].forEach(function (slot) {
+    if (plan.dish && slot === "main") return;
+    html += slotRowHtml(slot, plan[slot], plan);
+  });
+  if (plan.excluded.length) {
+    html += '<h2 style="font-size:14px; letter-spacing:0.05em; margin-top:20px">LEFT OUT, AND WHY</h2>';
+    plan.excluded.forEach(function (e) {
+      html += '<div class="leftout-item"><strong>' + esc(e.item.name) + '</strong><span class="lr" style="color:' + VERDICTS[e.item.verdict].color + '">' + esc(e.reason) + "</span></div>";
+    });
+  }
+  html += "</div>" + PLAN_FOOTER;
+  finishPlan(html);
+}
+function buildMeal() {
+  var budget = parsePrice($("meal-budget").value);
+  if (!budget) {
+    $("budget-error").hidden = false;
+    $("meal-budget").scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  $("budget-error").hidden = true;
+  mealSettings.budget = budget;
+  renderPlan(buildMealPlan(basket, budget, mealSettings.mode));
+}
+$("btn-build-meal").addEventListener("click", buildMeal);
+
+/* ---------------- Sources tab ---------------- */
+var CERTIFIED = CATALOG.filter(function (r) { return r.v === "certified"; });
+$("db-total").textContent = CATALOG.length + LABEL_PRODUCTS.length + CACHED_PRODUCTS.length;
+$("db-certified").textContent = CATALOG.filter(function (r) { return r.s === "certifier_list"; }).length;
+$("db-konbini").textContent = CATALOG.filter(function (r) { return r.s === "konbini"; }).length;
+$("db-labels").textContent = LABEL_PRODUCTS.length;
+$("db-cached").textContent = CACHED_PRODUCTS.length;
+
+var CERT_INITIALS = { 1: "JH", 2: "JI", 3: "JM", 4: "MP", 5: "JH", 6: "NA", 7: "JA" };
+var certifierFilter = "all";
+function renderCertifiers() {
+  var q = ($("certifier-search").value || "").toLowerCase();
+  var shown = SOURCES.filter(function (s) {
+    if (certifierFilter !== "all" && s.rating !== certifierFilter) return false;
+    if (!q) return true;
+    return (s.name + " " + s.country + " " + s.recognition).toLowerCase().indexOf(q) !== -1;
+  });
+  $("certifier-empty").hidden = shown.length > 0;
+  $("certifier-list").innerHTML = shown.map(function (s) {
+    var kindLabel = s.kind === "authority" ? "Authority" : "Certifier";
+    return '<div class="card cert-card" style="margin-top:12px">' +
+      '<div style="display:flex; gap:12px; align-items:flex-start">' +
+      '<span class="avatar">' + esc(CERT_INITIALS[s.id] || "??") + "</span>" +
+      '<span class="grow"><h3>' + esc(s.name) + '</h3><div class="ckind">' + esc(kindLabel) + " · " + esc(s.country) + "</div></span>" +
+      '<span class="pill rating-' + esc(s.rating) + '" style="flex:none">' + esc(RATING_LABELS[s.rating] || s.rating) + "</span></div>" +
+      '<p class="rec">' + esc(s.recognition) + "</p>" +
+      '<p class="notes">' + esc(s.notes) + "</p>" +
+      '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-top:12px">' +
+      '<span class="meta-line" style="margin-top:0">Last checked ' + esc(formatCheckedDate(s.last_checked)) + "</span>" +
+      (s.url ? '<a class="btn btn-outline btn-sm" href="' + esc(s.url) + '" target="_blank" rel="noopener">Official site</a>' : "") +
+      "</div></div>";
+  }).join("");
+}
+$("certifier-search").addEventListener("input", renderCertifiers);
+Array.prototype.forEach.call(document.querySelectorAll("#rating-chips .chip"), function (el) {
+  el.addEventListener("click", function () {
+    certifierFilter = el.getAttribute("data-rating");
+    Array.prototype.forEach.call(document.querySelectorAll("#rating-chips .chip"), function (c) {
+      c.setAttribute("aria-pressed", c === el ? "true" : "false");
+    });
+    renderCertifiers();
+  });
+});
+$("btn-certifier-showall").addEventListener("click", function () {
+  certifierFilter = "all";
+  $("certifier-search").value = "";
+  Array.prototype.forEach.call(document.querySelectorAll("#rating-chips .chip"), function (c) {
+    c.setAttribute("aria-pressed", c.getAttribute("data-rating") === "all" ? "true" : "false");
+  });
+  renderCertifiers();
+});
+
+function renderCertProducts() {
+  var q = nameKey($("cert-product-search").value);
+  var shown = CERTIFIED.filter(function (r) {
+    if (!q) return true;
+    return nameKey(r.n).indexOf(q) !== -1 || nameKey(r.br || "").indexOf(q) !== -1 || nameKey(r.c || "").indexOf(q) !== -1;
+  });
+  $("cert-product-empty").hidden = shown.length > 0;
+  $("cert-product-empty").textContent = CERTIFIED.length === 0 ? "No certified products imported yet" : "No certified products match";
+  $("cert-product-list").innerHTML = shown.map(function (r) {
+    return '<div class="product-item"><span class="grow"><span class="rname">' + esc(r.n) + "</span>" +
+      (r.br ? '<span class="rsub" style="display:block">' + esc(r.br) + "</span>" : "") +
+      '<span class="rsub" style="display:block">' + esc(r.c || "Certifier not named") + "</span></span>" +
+      '<span style="flex:none; text-align:right"><span class="pill" style="color:var(--clean);background:var(--clean-bg)">✓ Certified</span>' +
+      (r.u ? '<a href="' + esc(r.u) + '" target="_blank" rel="noopener" style="display:block; font-size:13px; font-weight:700; margin-top:6px">Published list</a>' : "") +
+      "</span></div>";
+  }).join("");
+}
+$("cert-product-search").addEventListener("input", renderCertProducts);
+
+/* ---------------- Guide legend ---------------- */
+$("legend").innerHTML = VERDICT_ORDER.map(function (v) {
+  var m = VERDICTS[v];
+  return '<div class="legend-item"><span class="medal" style="background:' + m.bg + ";color:" + m.color + '">' +
+    ICONS[v].replace('width="26" height="26"', 'width="20" height="20"') +
+    '</span><span><span class="lt">' + esc(m.label) + '</span><span class="lb">' + esc(m.legend) + "</span></span></div>";
+}).join("");
+
+/* ---------------- Init ---------------- */
+setModeNote();
+renderBasket();
+renderCertifiers();
+renderCertProducts();
+renderHistory();
+updateBadges();
+</script>
+  </body>
+</html>
