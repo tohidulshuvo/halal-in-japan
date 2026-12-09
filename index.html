@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Halal in Japan — scan a barcode or photograph an ingredient label to see whether a product in Japan is halal certified, clear, doubtful, or haram. Build a halal meal from what's on the shelf." />
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/png" href="icon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <title>Halal in Japan</title>
     <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
     <style>
@@ -183,7 +184,7 @@
       .tip-card {
         display: flex; gap: 10px; align-items: flex-start;
         background: var(--accent-soft); border-radius: var(--radius);
-        padding: 14px 16px; margin-top: 16px; font-size: 14px; line-height: 1.55;
+        padding: 12px 16px; margin-top: 16px; font-size: 13.5px; line-height: 1.5;
       }
       .tip-card .grow { flex: 1; }
       .tip-close {
@@ -516,7 +517,7 @@
           </div>
 
           <div class="tip-card" id="tip-card" hidden>
-            <p class="grow" style="margin:0"><strong>Tip:</strong> add this page to your home screen (Share → Add to Home Screen) and it opens full-screen, like an app.</p>
+            <p class="grow" style="margin:0"><strong>Use it like an app</strong> — add Halal in Japan to your home screen. <strong>iPhone (Safari):</strong> tap Share, then “Add to Home Screen”. <strong>Android (Chrome):</strong> tap the ⋮ menu, then “Add to Home screen”.</p>
             <button class="tip-close" id="tip-close" type="button" aria-label="Dismiss tip">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
             </button>
