@@ -239,6 +239,19 @@
       .cert-line { font-size: 14px; margin-top: 10px; line-height: 1.55; }
       .source-note { font-size: 13.5px; color: var(--dim); margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; line-height: 1.6; }
 
+      .ai-box {
+        border: 1px solid var(--border); border-radius: var(--radius-sm);
+        padding: 14px 16px; margin-top: 14px; background: var(--surface);
+      }
+      .ai-box .ai-title { font-weight: 800; font-size: 14px; margin: 0; color: var(--accent); }
+      @media (prefers-color-scheme: dark) { .ai-box .ai-title { color: var(--accent-strong); } }
+      .ai-box .ai-reasons { font-size: 15px; line-height: 1.6; margin: 8px 0 0; }
+      .ai-box .ai-flagged { margin: 10px 0 0; padding-left: 20px; font-size: 14.5px; line-height: 1.6; }
+      .ai-box .ai-flagged li { margin-top: 3px; }
+      .ai-box .ai-note { font-size: 13px; color: var(--dim); line-height: 1.55; margin: 10px 0 0; }
+      .basket-review { margin-top: 14px; }
+      .basket-review:empty { margin-top: 0; }
+
       /* ---------- Guide ---------- */
       .step { display: flex; gap: 14px; margin-top: 18px; }
       .step:first-of-type { margin-top: 8px; }
@@ -553,7 +566,7 @@
             </div>
             <div class="step">
               <span class="n">2</span>
-              <div><div class="st">We check the ingredients</div><div class="sb">The product is looked up live and every ingredient is screened in English and Japanese. Not listed? Photograph the label on the pack — the app reads it for you.</div></div>
+              <div><div class="st">We check the ingredients</div><div class="sb">Built-in records are checked first, then live databases. Label photos and ingredient text are checked by AI when online, with the built-in ingredient rules as a safety floor and offline backup. Not listed? Photograph the label on the pack — the app reads it for you.</div></div>
             </div>
             <div class="step">
               <span class="n">3</span>
@@ -573,7 +586,7 @@
           </button>
           <div class="card">
             <h2>Check the label</h2>
-            <p class="sub">Product not listed? Every pack in Japan prints its full ingredient list (原材料名) by law. Photograph it — the app reads the Japanese for you. No typing, no Japanese needed.</p>
+            <p class="sub">Product not listed? Every pack in Japan prints its full ingredient list (原材料名) by law. Photograph it — the app reads the Japanese for you. No typing, no Japanese needed. When online, the photo or text is sent to Halal in Japan’s AI checker; if it can’t be reached, on-device reading and the built-in rules run instead.</p>
             <p class="status-line" id="label-barcode-note" hidden></p>
             <button class="btn btn-primary btn-block" id="btn-label-photo" type="button">Take a photo of the back label</button>
             <div class="divider">OR TYPE / PASTE THE TEXT</div>
@@ -584,9 +597,10 @@
             <div style="margin-top:14px">
               <button class="btn btn-primary btn-block" id="btn-label-check" type="button">Check these ingredients</button>
             </div>
+            <p class="status-line" id="label-check-status" role="status"></p>
             <p class="status-line err" id="label-error" role="alert"></p>
           </div>
-          <p class="hint" style="margin-top:14px; padding:0 2px">This checker flags ingredients and lists recognised certifiers — it doesn't certify products itself. When a verdict matters, the certifier's mark on the pack is the deciding evidence.</p>
+          <p class="hint" style="margin-top:14px; padding:0 2px">Beta — AI can make mistakes, and mistakes are fixed gradually. This checker is free forever; it flags ingredients and lists recognised certifiers, but it doesn't certify products itself. When a verdict matters, the certifier's mark on the pack is the deciding evidence.</p>
         </div>
 
         <div id="scan-loading" class="page" hidden>
@@ -665,6 +679,10 @@
             <div style="margin-top:14px">
               <button class="btn btn-primary btn-block" id="btn-build-meal" type="button" disabled>Build my meal</button>
             </div>
+            <div style="margin-top:10px">
+              <button class="btn btn-outline btn-block" id="btn-basket-ai" type="button" disabled>AI safety review of basket</button>
+            </div>
+            <div class="basket-review" id="basket-ai-review" role="status"></div>
           </div>
         </div>
 
@@ -678,7 +696,7 @@
           <h1>History</h1>
         </header>
         <p class="page-sub" id="history-sub">Everything you scan or check collects here.</p>
-        <p class="page-sub" style="margin-top:4px">Stored on this device only — nothing is sent to or kept on a server.</p>
+        <p class="page-sub" style="margin-top:4px">History is stored on this device. When you use an AI check, the label photo, ingredient text or basket list is sent to the AI checker to get the verdict.</p>
         <div style="margin-top:6px" id="history-clear-wrap" hidden>
           <button class="text-btn" id="btn-history-clear" type="button">Clear all</button>
         </div>
@@ -718,7 +736,7 @@
             <div class="db-row"><span>Label scans saved from packs</span><span class="dbn" id="db-labels">–</span></div>
             <div class="db-row"><span>Database answers saved</span><span class="dbn" id="db-cached">–</span></div>
           </div>
-          <p class="hint" style="margin-top:10px">This public edition carries a built-in snapshot of the original app's database inside the page — there is no server copy, and verdicts you save are kept on your own device.</p>
+          <p class="hint" style="margin-top:10px">This public edition carries a built-in snapshot of the original app's database inside the page, and verdicts you save are kept on your own device. AI checks are processed online when you ask for one; they never replace a certifier's listing.</p>
         </div>
 
         <div class="card">
@@ -748,7 +766,7 @@
         </div>
 
         <footer class="page-foot">
-          Halal in Japan is a free community page for Muslims living in and visiting Japan. Live product data comes from Open Food Facts and Open Beauty Facts (community-maintained, © their contributors, ODbL) and UPCitemdb; certified lists come from the certifiers named here. Recipes and formulations change — when it matters, check the pack in your hand.
+          Halal in Japan is free forever — a community page for Muslims living in and visiting Japan. It is in beta: mistakes can happen and are fixed gradually. Live product data comes from Open Food Facts and Open Beauty Facts (community-maintained, © their contributors, ODbL) and UPCitemdb; certified lists come from the certifiers named here. Recipes and formulations change — when it matters, check the pack in your hand.
         </footer>
       </section>
     </div>
@@ -843,7 +861,7 @@
         <div class="label-steps">
           <div class="lstep"><span class="n">1</span><span>Find the 原材料名 (ingredients) list on the back of the pack.</span></div>
           <div class="lstep"><span class="n">2</span><span>Tap “Take photo” and take one normal photo — the list filling the photo, in good light, kept sharp.</span></div>
-          <div class="lstep"><span class="n">3</span><span>The app reads the Japanese and gives you the verdict — no typing, no scanner frame.</span></div>
+          <div class="lstep"><span class="n">3</span><span>AI reads the Japanese when online (on-device reading is the backup) and gives you the verdict — no typing, no scanner frame.</span></div>
         </div>
       </div>
       <div class="overlay-bottom">
@@ -964,7 +982,9 @@ return null;
    Everything runs in the visitor's browser: the bundled records above
    (CATALOG / LABEL_PRODUCTS / SOURCES) are checked first, then the live
    public databases. History, the meal basket and label verdicts saved
-   for a barcode live in localStorage on this device only — no server.
+   for a barcode live in localStorage on this device. Label photos,
+   ingredient text and basket reviews may be sent to the halal-judge
+   Edge Function for an AI check, with the rules below as backup.
    ===================================================================== */
 var $ = function (id) { return document.getElementById(id); };
 function esc(s) {
@@ -1106,6 +1126,135 @@ function fetchJson(url, timeoutMs) {
     return res.json();
   }).catch(function (e) { clearTimeout(t); throw e; });
 }
+
+/* ---------------- AI halal judge ----------------
+   The model key lives only in the Edge Function's secret store.
+   The key below is Supabase's public anon key (the same one the
+   user's other public pages ship); it only lets the browser call
+   public endpoints. AI is tried first for labels, unknown-barcode
+   ingredients and basket reviews, but it never certifies anything:
+   baked-in certifier listings always win, the deterministic rules
+   above act as a safety floor when they find something stricter,
+   and any error, timeout or malformed reply falls back to the
+   existing OCR / rules behaviour. */
+var HALAL_JUDGE_URL = "https://lbcaifwqqfhhslsazium.supabase.co/functions/v1/halal-judge";
+var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxiY2FpZndxcWZoaHNsc2F6aXVtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1OTU0MDgsImV4cCI6MjExMjE3MTQwOH0.nmspbh5gqZ0oLSjxW4diw33puZSmIXV7eR2MfKKCVw0";
+var AI_VERDICT_SEVERITY = { unknown: 0, clean: 1, doubtful: 2, meat_uncertified: 3, haram: 4 };
+
+function aiCleanText(v, max) {
+  if (typeof v !== "string") return "";
+  return v.replace(/\s+/g, " ").trim().slice(0, max || 1200);
+}
+function normalizeAiResult(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("malformed AI reply");
+  var verdict = String(data.verdict || "").toLowerCase().trim().replace(/[\s-]+/g, "_");
+  // The AI must never certify: any certification-flavoured verdict
+  // is downgraded to a plain ingredient check.
+  if (verdict === "halal" || verdict === "certified" || verdict === "halal_certified") verdict = "clean";
+  if (verdict === "meat" || verdict === "uncertified_meat") verdict = "meat_uncertified";
+  if (!Object.prototype.hasOwnProperty.call(AI_VERDICT_SEVERITY, verdict)) throw new Error("unknown AI verdict");
+  var reasons = Array.isArray(data.reasons)
+    ? data.reasons.map(function (r) { return aiCleanText(typeof r === "string" ? r : (r && (r.text || r.reason)) || "", 600); }).filter(Boolean).join(" ")
+    : aiCleanText(data.reasons, 1600);
+  var flagged = [];
+  if (Array.isArray(data.flagged)) {
+    data.flagged.slice(0, 20).forEach(function (f) {
+      if (typeof f === "string") {
+        if (aiCleanText(f, 200)) flagged.push({ term: aiCleanText(f, 200), matched: "" });
+      } else if (f && typeof f === "object") {
+        var term = aiCleanText(f.term || f.ingredient || f.name || f.item || "", 200);
+        var matched = aiCleanText(f.matched || f.meaning || f.reason || f.note || "", 300);
+        if (term || matched) flagged.push({ term: term || matched, matched: term ? matched : "" });
+      }
+    });
+  }
+  var certifierSeen = null;
+  if (typeof data.certifier_seen === "string" && aiCleanText(data.certifier_seen, 200)) {
+    certifierSeen = aiCleanText(data.certifier_seen, 200);
+  } else if (data.certifier_seen === true) {
+    certifierSeen = "a halal certifier mark";
+  } else if (data.certifier_seen && typeof data.certifier_seen === "object") {
+    certifierSeen = aiCleanText(data.certifier_seen.name || data.certifier_seen.certifier || "", 200) || null;
+  }
+  return { verdict: verdict, reasons: reasons, flagged: flagged, certifier_seen: certifierSeen };
+}
+function callHalalJudge(payload, timeoutMs) {
+  if (navigator.onLine === false) return Promise.reject(new Error("offline"));
+  var ctrl = window.AbortController ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 25000) : null;
+  var options = {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+      "apikey": SUPABASE_ANON_KEY
+    },
+    body: JSON.stringify(payload)
+  };
+  if (ctrl) options.signal = ctrl.signal;
+  return fetch(HALAL_JUDGE_URL, options)
+    .then(function (res) {
+      if (!res.ok) throw new Error("halal-judge " + res.status);
+      return res.json();
+    })
+    .then(normalizeAiResult)
+    .then(function (v) { if (timer) clearTimeout(timer); return v; },
+          function (e) { if (timer) clearTimeout(timer); throw e; });
+}
+/* Merge an AI reply into a rules-built result. Haram and uncertified
+   meat found by the built-in rules are a hard floor — tested live,
+   the AI once called plain chicken "clean", and it must never talk
+   the app out of that. A merely doubtful rules hit can be resolved
+   by the AI when the label states the source (soy lecithin, fish
+   gelatin), which is exactly what the rules cannot read. */
+function applyAiToResult(r, ai) {
+  r.ai = ai;
+  if (r.verdict === "certified") { r.check_method = "catalog"; return r; }
+  var rv = AI_VERDICT_SEVERITY[r.verdict] || 0;
+  var av = AI_VERDICT_SEVERITY[ai.verdict] || 0;
+  if (ai.verdict === "unknown" && rv <= 1) {
+    r.verdict = "unknown";
+    r.check_method = "ai";
+  } else if (rv > av && (r.verdict === "haram" || r.verdict === "meat_uncertified" || ai.verdict === "unknown")) {
+    r.check_method = "ai_rules";
+    r.ai_overridden = true;
+  } else {
+    r.verdict = ai.verdict;
+    r.check_method = "ai";
+  }
+  if (r.verdict !== "certified") r.certifier = null;
+  return r;
+}
+/* Every AI-returned string goes through esc() before it touches HTML. */
+function aiBoxHtml(r) {
+  if (r && r.ai) {
+    var ai = r.ai;
+    var h = '<div class="ai-box"><p class="ai-title">AI-checked — not certified</p>';
+    if (r.ai_overridden) {
+      h += '<p class="ai-reasons"><strong>The built-in safety rules found a stricter issue, so the stricter verdict above is the one to follow.</strong></p>';
+    }
+    if (ai.reasons) h += '<p class="ai-reasons">' + (r.ai_overridden ? "What the AI said: " : "") + esc(ai.reasons) + "</p>";
+    if (ai.flagged && ai.flagged.length) {
+      h += '<ul class="ai-flagged">' + ai.flagged.map(function (f) {
+        return "<li><strong>" + esc(f.term) + "</strong>" +
+          (f.matched && f.matched !== f.term ? " — " + esc(f.matched) : "") + "</li>";
+      }).join("") + "</ul>";
+    }
+    if (ai.certifier_seen) {
+      h += '<p class="ai-reasons">The AI saw ' + esc(ai.certifier_seen) + " on the pack. Seeing a mark is not certification — match it against the trusted certifiers in the Sources tab.</p>";
+    }
+    h += '<p class="ai-note">Beta — AI can make mistakes, and mistakes are fixed gradually. Halal in Japan is free forever; when it matters, the certifier’s mark on the pack is the deciding evidence.</p></div>';
+    return h;
+  }
+  if (r && r.check_method === "rules_fallback") {
+    return '<div class="ai-box"><p class="ai-title">Offline / rules check</p>' +
+      '<p class="ai-reasons">The AI checker couldn’t be reached, so this verdict comes from ' +
+      (r.fromPhoto ? "reading the label on this device and " : "") +
+      "the built-in ingredient rules. It is an ingredient check, not a certificate.</p></div>";
+  }
+  return "";
+}
+
 var OFF_FIELDS = "product_name,product_name_ja,product_name_en,brands,ingredients_text,ingredients_text_ja,ingredients_text_en,ingredients_text_debug,labels_tags,image_front_url";
 
 function resultFromIngredients(name, brand, barcode, ingredients, certifiedLabel, imageUrl, sourceKind) {
@@ -1161,7 +1310,24 @@ function lookupFromFacts(host, barcode) {
         ? "Product data: Open Beauty Facts — the open database for toiletries and cosmetics, updated by its contributors."
         : "Product data: Open Food Facts — the open food database, updated daily by its contributors.";
       if (isBeauty) return r;
-      return fetchPrice(barcode).then(function (price) { r.price = price; return r; });
+      var pricePromise = fetchPrice(barcode);
+      // Unknown to the baked-in catalogue, but Open Food Facts has
+      // ingredients: let the AI judge that text (rules stay as the
+      // safety floor). Certified listings never go through the AI,
+      // and no ingredients means no verdict — the result page
+      // invites a label photo instead.
+      if (!combined.trim() || r.verdict === "certified") {
+        return pricePromise.then(function (price) { r.price = price; return r; });
+      }
+      var aiText = ("Product: " + r.product_name + (r.brand ? "\nBrand: " + r.brand : "") +
+        "\nIngredients (Open Food Facts): " + combined).slice(0, 12000);
+      var aiPromise = callHalalJudge({ text: aiText }, 25000)
+        .then(function (ai) { return applyAiToResult(r, ai); })
+        .catch(function () { r.check_method = "rules_fallback"; return r; });
+      return Promise.all([pricePromise, aiPromise]).then(function (out) {
+        r.price = out[0];
+        return r;
+      });
     })
     .catch(function () { return null; });
 }
@@ -1183,7 +1349,29 @@ function lookupFromUpcItemDb(barcode) {
     .catch(function () { return null; });
 }
 
+function catalogResult(row, barcode) {
+  var cj = judge(row.i || "", row.v === "certified");
+  return {
+    status: "found", barcode: barcode, product_name: row.n, brand: row.br || "",
+    image_url: null, ingredients_text: row.i || "",
+    verdict: row.v, haram: cj.haram, doubtful: cj.doubtful, meat: cj.meat,
+    certifier: row.c || null,
+    source_kind: row.s === "certifier_list" ? "certifier_list" : "konbini",
+    price: null, source_url: row.u || null,
+    source_note: row.s === "certifier_list"
+      ? "Stored from the published certified list of " + (row.c || "a recognised certifier") + ". The certifier's mark on the pack is what certifies it — this app only reports the listing."
+      : "Ingredient information from the maker's official konbini product page, checked with the same rules as the printed label."
+  };
+}
 function lookupBarcode(barcode) {
+  // 0) A baked-in certified listing always wins — over a verdict
+  //    saved on this device, over live databases, and over the AI,
+  //    which is never asked about a certified product.
+  for (var k = 0; k < CATALOG.length; k++) {
+    if (CATALOG[k].b && CATALOG[k].b === barcode && CATALOG[k].v === "certified") {
+      return Promise.resolve(catalogResult(CATALOG[k], barcode));
+    }
+  }
   // 1a) A label verdict saved on this device for this barcode.
   var saved = savedVerdicts[barcode];
   if (saved) {
@@ -1192,7 +1380,9 @@ function lookupBarcode(barcode) {
       image_url: null, ingredients_text: saved.ingredients_text || "", verdict: saved.verdict,
       haram: saved.haram || [], doubtful: saved.doubtful || [], meat: saved.meat || [],
       certifier: saved.certifier || null, source_kind: "label_device", price: null, source_url: null,
-      source_note: "This verdict was read from this pack's label on this device and saved here — it answers instantly, with no database lookup."
+      ai: saved.ai || null, check_method: saved.check_method || null,
+      ai_overridden: !!saved.ai_overridden, fromPhoto: !!saved.fromPhoto,
+      source_note: "This verdict was read from this pack's label and saved on this device — it answers instantly, with no database lookup."
     });
   }
   // 1b) Label-scan verdicts bundled from the original app's records —
@@ -1226,20 +1416,8 @@ function lookupBarcode(barcode) {
   }
   // 1d) The bundled catalogue (certifier lists + konbini product pages), by barcode.
   for (var j = 0; j < CATALOG.length; j++) {
-    var row = CATALOG[j];
-    if (row.b && row.b === barcode) {
-      var cj = judge(row.i || "", row.v === "certified");
-      return Promise.resolve({
-        status: "found", barcode: barcode, product_name: row.n, brand: row.br || "",
-        image_url: null, ingredients_text: row.i || "",
-        verdict: row.v, haram: cj.haram, doubtful: cj.doubtful, meat: cj.meat,
-        certifier: row.c || null,
-        source_kind: row.s === "certifier_list" ? "certifier_list" : "konbini",
-        price: null, source_url: row.u || null,
-        source_note: row.s === "certifier_list"
-          ? "Stored from the published certified list of " + (row.c || "a recognised certifier") + ". The certifier's mark on the pack is what certifies it — this app only reports the listing."
-          : "Ingredient information from the maker's official konbini product page, checked with the same rules as the printed label."
-      });
+    if (CATALOG[j].b && CATALOG[j].b === barcode) {
+      return Promise.resolve(catalogResult(CATALOG[j], barcode));
     }
   }
   // 2) Live Open Food Facts, then Open Beauty Facts. 3) UPCitemdb (name only).
@@ -1362,15 +1540,25 @@ function showResult(r) {
     }
     html += "</div></div>";
     html += '<p class="guidance" style="background:' + m.bg + ';margin-top:16px">' + esc(m.guidance) + "</p>";
+    html += aiBoxHtml(r);
     html += hitGroupHtml("HARAM — FOUND ON THE LABEL", r.haram, "var(--haram)");
     html += hitGroupHtml("MEAT — NO HALAL CERTIFICATION", r.meat, "var(--meat)");
-    html += hitGroupHtml("DOUBTFUL — SOURCE NOT STATED", r.doubtful, "var(--doubtful)");
+    if (r.ai && r.verdict === "clean" && !r.ai_overridden && r.doubtful && r.doubtful.length) {
+      html += hitGroupHtml("REVIEWED BY AI — SOURCE READ FROM THE LABEL", r.doubtful, "var(--dim)");
+    } else {
+      html += hitGroupHtml("DOUBTFUL — SOURCE NOT STATED", r.doubtful, "var(--doubtful)");
+    }
     if (r.ingredients_text) {
       var summary = r.fromPhoto ? "See the ingredient list as read from the photo" : "See the full ingredient list";
       html += '<details class="ing-details"><summary>' + esc(summary) + '</summary><div class="ingredients-box">' + esc(r.ingredients_text) + "</div></details>";
     }
     if (r.savedForBarcode) {
       html += '<p class="hint" style="margin-top:14px">Saved for barcode ' + esc(r.savedForBarcode) + " — the next scan of this product gets this verdict straight away. If the text was misread, correct it on the label check page and check again to update the saved verdict.</p>";
+    }
+    if (r.verdict === "unknown" && r.barcode) {
+      html += '<p class="hint" style="margin-top:14px">No ingredient list is on record for this barcode yet, so there is no verdict to give. Every pack in Japan prints its full ingredient list (原材料名) by law — photograph it and the check runs on the pack in your hand.</p>' +
+        '<div style="margin-top:12px"><button class="btn btn-primary btn-block" id="result-photo-label" type="button">Photo the ingredients label</button></div>' +
+        '<div style="margin-top:10px"><button class="btn btn-outline btn-block" id="result-type-label" type="button">Type or paste instead</button></div>';
     }
     html += '<div style="margin-top:18px"><button class="btn btn-verdict btn-block" id="result-again" type="button" style="background:' + m.color + '">Scan another product</button></div>';
     if (r.source_kind === "label" || r.source_kind === "label_device") {
@@ -1412,6 +1600,7 @@ function runBarcodeLookup(barcode) {
   lastBarcode = barcode;
   showScanPage("scan-loading");
   $("loading-title").textContent = "Looking up " + barcode + "…";
+  $("loading-sub").textContent = "Checking the built-in records first, then the live databases. If ingredients are found online, the AI checker reads them too.";
   lookupBarcode(barcode).then(function (r) {
     addHistory(r);
     showResult(r);
@@ -1468,40 +1657,83 @@ function syncLabelNote() {
   }
 }
 
-function handleLabelText(text, name, fromPhoto) {
-  var r = resultFromIngredients(
-    name || (fromPhoto ? "Label from a photo" : "Ingredient label check"),
-    "", labelCtx.barcode, text, false, null, "label"
-  );
-  r.fromPhoto = !!fromPhoto;
-  if (labelCtx.meal) {
-    setCandidateFromLabel(r);
+var labelCheckBusy = false;
+function finishLabelResult(r, ctx) {
+  ctx = ctx || labelCtx;
+  if (ctx.meal) {
+    setCandidateFromLabel(r, ctx);
     return;
   }
-  if (labelCtx.barcode) {
-    savedVerdicts[labelCtx.barcode] = {
+  if (ctx.barcode) {
+    savedVerdicts[ctx.barcode] = {
       product_name: r.product_name, brand: "", ingredients_text: r.ingredients_text,
-      verdict: r.verdict, haram: r.haram, doubtful: r.doubtful, meat: r.meat, certifier: r.certifier
+      verdict: r.verdict, haram: r.haram, doubtful: r.doubtful, meat: r.meat, certifier: r.certifier,
+      ai: r.ai || null, check_method: r.check_method || null,
+      ai_overridden: !!r.ai_overridden, fromPhoto: !!r.fromPhoto
     };
     saveVerdictsStore();
-    r.savedForBarcode = labelCtx.barcode;
+    r.savedForBarcode = ctx.barcode;
   }
   addHistory(r);
   showResult(r);
 }
+function labelResultFromText(text, name, fromPhoto, ctx) {
+  var r = resultFromIngredients(
+    name || (fromPhoto ? "Label from a photo" : "Ingredient label check"),
+    "", ctx.barcode, text, false, null, "label"
+  );
+  r.fromPhoto = !!fromPhoto;
+  return r;
+}
+function handleLabelText(text, name, fromPhoto, ctx, checkMethod) {
+  ctx = ctx || labelCtx;
+  var r = labelResultFromText(text, name, fromPhoto, ctx);
+  if (checkMethod) r.check_method = checkMethod;
+  finishLabelResult(r, ctx);
+}
+/* Pasted / typed ingredients: AI first, built-in rules as the safety
+   floor and as the whole answer if the AI can't be reached. A name
+   that matches the baked-in certified catalogue is never sent to
+   the AI — the certifier's listing wins unchanged. */
+function checkLabelTextWithAi(text, name, ctx) {
+  var base = labelResultFromText(text, name, false, ctx);
+  if (base.verdict === "certified") return Promise.resolve(base);
+  var aiText = ((name ? "Product: " + name + "\n" : "") + "Ingredients: " + text).slice(0, 12000);
+  return callHalalJudge({ text: aiText }, 25000)
+    .then(function (ai) { return applyAiToResult(base, ai); })
+    .catch(function () { base.check_method = "rules_fallback"; return base; });
+}
 
 $("btn-label-check").addEventListener("click", function () {
+  if (labelCheckBusy) return;
   var text = $("label-text").value.trim();
   if (!text) {
     $("label-error").textContent = "Paste the ingredient list from the pack first.";
     return;
   }
   $("label-error").textContent = "";
-  handleLabelText(text, $("label-name").value.trim(), false);
+  var name = $("label-name").value.trim();
+  var ctx = { barcode: labelCtx.barcode, meal: labelCtx.meal };
+  var btn = $("btn-label-check");
+  labelCheckBusy = true;
+  btn.disabled = true;
+  btn.textContent = "Checking with AI…";
+  $("label-check-status").textContent = "Checking the ingredients with AI. If it can’t be reached, the built-in rules will run instead.";
+  checkLabelTextWithAi(text, name, ctx)
+    .then(function (r) { finishLabelResult(r, ctx); })
+    .catch(function () { handleLabelText(text, name, false, ctx, "rules_fallback"); })
+    .then(function () {
+      labelCheckBusy = false;
+      btn.disabled = false;
+      btn.textContent = "Check these ingredients";
+      $("label-check-status").textContent = "";
+    });
 });
 $("btn-label-photo").addEventListener("click", function () { openLabelOverlay(labelCtx); });
 
-/* Label photo overlay + OCR (Tesseract.js, loaded on demand) */
+/* Label photo overlay: AI first, then on-device OCR (Tesseract.js,
+   loaded on demand) + rules if the AI errors, times out, is offline,
+   or can't read the photo. */
 var tesseractLoading = null;
 function loadTesseract() {
   if (window.Tesseract) return Promise.resolve();
@@ -1520,13 +1752,26 @@ function setLabelStatus(msg, isErr) {
   el.textContent = msg;
   el.classList.toggle("err", !!isErr);
 }
+var labelPhotoBusy = false;
+var labelPhotoSeq = 0;
+function setLabelPhotoBusy(busy) {
+  labelPhotoBusy = busy;
+  $("label-take-photo").disabled = busy;
+  $("label-use-photo").disabled = busy;
+}
 function openLabelOverlay(ctx) {
   labelCtx = ctx || { barcode: null, meal: false };
   labelReturnTab = labelCtx.meal ? "meal" : "scan";
+  labelPhotoSeq++;
+  setLabelPhotoBusy(false);
   setLabelStatus("", false);
   $("label-overlay").hidden = false;
 }
-function closeLabelOverlay() { $("label-overlay").hidden = true; }
+function closeLabelOverlay() {
+  labelPhotoSeq++;
+  setLabelPhotoBusy(false);
+  $("label-overlay").hidden = true;
+}
 $("label-overlay-close").addEventListener("click", closeLabelOverlay);
 $("label-take-photo").addEventListener("click", function () { $("label-photo-capture").click(); });
 $("label-use-photo").addEventListener("click", function () { $("label-photo-pick").click(); });
@@ -1535,37 +1780,102 @@ function looksLikeIngredients(text) {
   if (/原材料/.test(text)) return true;
   return text.length >= 10 && /[、,，・\/]/.test(text);
 }
-function ocrLabelFile(file) {
-  if (!file) return;
-  setLabelStatus("Reading the label — this can take up to a minute…", false);
-  loadTesseract()
+/* Shrink a camera photo to a still-readable JPEG before sending it:
+   1800px on the long edge keeps small Japanese label text legible
+   while keeping the upload to a sensible size. */
+function prepareLabelImage(file) {
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var w = img.naturalWidth || img.width;
+        var h = img.naturalHeight || img.height;
+        if (!w || !h) throw new Error("empty image");
+        var scale = Math.min(1, 1800 / Math.max(w, h));
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        var c = canvas.getContext("2d");
+        c.fillStyle = "#ffffff";
+        c.fillRect(0, 0, canvas.width, canvas.height);
+        c.drawImage(img, 0, 0, canvas.width, canvas.height);
+        var dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+        URL.revokeObjectURL(url);
+        var comma = dataUrl.indexOf(",");
+        if (comma === -1) throw new Error("encode failed");
+        resolve({ image: dataUrl.slice(comma + 1), mime: "image/jpeg" });
+      } catch (e) {
+        URL.revokeObjectURL(url);
+        reject(e);
+      }
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("image load failed")); };
+    img.src = url;
+  });
+}
+function ocrLabelFile(file, ctx, seq) {
+  setLabelStatus("AI couldn’t be reached — reading the label on this device instead. This can take up to a minute…", false);
+  return loadTesseract()
     .then(function () {
       return window.Tesseract.recognize(file, "jpn+eng", {
         logger: function (m) {
-          if (m.status === "recognizing text") {
-            setLabelStatus("Reading the label… " + Math.round((m.progress || 0) * 100) + "%", false);
+          if (seq === labelPhotoSeq && m.status === "recognizing text") {
+            setLabelStatus("Reading the label on this device… " + Math.round((m.progress || 0) * 100) + "%", false);
           }
         }
       });
     })
     .then(function (out) {
+      if (seq !== labelPhotoSeq) return;
       var text = (out.data.text || "").replace(/[ \t]+\n/g, "\n").trim();
       if (!looksLikeIngredients(text)) {
         setLabelStatus("No ingredient list could be read in that photo. Take a new photo closer up, so the 原材料名 text fills the photo, kept flat and sharp, and try again.", true);
-        if (labelCtx.meal) {
-          setMealNote("No ingredient list could be read in that photo. Take a new photo closer up, so the 原材料名 fills the photo, kept flat and sharp, and try again.", labelCtx.barcode);
+        if (ctx.meal) {
+          setMealNote("No ingredient list could be read in that photo. Take a new photo closer up, so the 原材料名 fills the photo, kept flat and sharp, and try again.", ctx.barcode);
         }
         return;
       }
       closeLabelOverlay();
-      handleLabelText(text, "", true);
+      handleLabelText(text, "", true, ctx, "rules_fallback");
     })
     .catch(function () {
+      if (seq !== labelPhotoSeq) return;
       setLabelStatus("The label reader couldn't start — check your connection and try again, or type the ingredients instead.", true);
     });
 }
-$("label-photo-capture").addEventListener("change", function () { ocrLabelFile(this.files && this.files[0]); this.value = ""; });
-$("label-photo-pick").addEventListener("change", function () { ocrLabelFile(this.files && this.files[0]); this.value = ""; });
+function checkLabelPhoto(file) {
+  if (!file || labelPhotoBusy) return;
+  var ctx = { barcode: labelCtx.barcode, meal: labelCtx.meal };
+  var seq = ++labelPhotoSeq;
+  setLabelPhotoBusy(true);
+  setLabelStatus("Reading the label with AI…", false);
+  prepareLabelImage(file)
+    .then(function (payload) { return callHalalJudge(payload, 35000); })
+    .then(function (ai) {
+      if (seq !== labelPhotoSeq) return null;
+      if (ai.verdict === "unknown") throw new Error("AI could not read the label");
+      var r = {
+        status: "found", barcode: ctx.barcode, product_name: "Label from a photo",
+        brand: "", image_url: null, ingredients_text: "", verdict: "unknown",
+        haram: [], doubtful: [], meat: [], certifier: null,
+        source_kind: "label", source_note: "", source_url: null, price: null, fromPhoto: true
+      };
+      applyAiToResult(r, ai);
+      closeLabelOverlay();
+      finishLabelResult(r, ctx);
+      return r;
+    })
+    .catch(function () {
+      if (seq !== labelPhotoSeq) return null;
+      return ocrLabelFile(file, ctx, seq);
+    })
+    .then(function () {
+      if (seq === labelPhotoSeq) setLabelPhotoBusy(false);
+    });
+}
+$("label-photo-capture").addEventListener("change", function () { checkLabelPhoto(this.files && this.files[0]); this.value = ""; });
+$("label-photo-pick").addEventListener("change", function () { checkLabelPhoto(this.files && this.files[0]); this.value = ""; });
 
 /* ---------------- Barcode scanner (ZXing) ---------------- */
 var codeReader = null;
@@ -1860,22 +2170,32 @@ function makeCandidate(name, brand, barcode, verdict, certifier, ingredients, pr
     slot: slot, kind: classifyKind(name), price: price || null, priceFromDb: !!priceFromDb
   };
 }
+function carryCheckInfo(candidate, r) {
+  candidate.ai = r.ai || null;
+  candidate.check_method = r.check_method || null;
+  candidate.ai_overridden = !!r.ai_overridden;
+  candidate.fromPhoto = !!r.fromPhoto;
+  return candidate;
+}
 function setCandidate(r) {
-  candidate = makeCandidate(r.product_name, r.brand, r.barcode, r.verdict, r.certifier, r.ingredients_text, r.price, !!r.price);
+  candidate = carryCheckInfo(makeCandidate(r.product_name, r.brand, r.barcode, r.verdict, r.certifier, r.ingredients_text, r.price, !!r.price), r);
   renderCandidate();
 }
-function setCandidateFromLabel(r) {
-  if (labelCtx.barcode) {
-    savedVerdicts[labelCtx.barcode] = {
+function setCandidateFromLabel(r, ctx) {
+  ctx = ctx || labelCtx;
+  if (ctx.barcode) {
+    savedVerdicts[ctx.barcode] = {
       product_name: r.product_name, brand: "", ingredients_text: r.ingredients_text,
-      verdict: r.verdict, haram: r.haram, doubtful: r.doubtful, meat: r.meat, certifier: r.certifier
+      verdict: r.verdict, haram: r.haram, doubtful: r.doubtful, meat: r.meat, certifier: r.certifier,
+      ai: r.ai || null, check_method: r.check_method || null,
+      ai_overridden: !!r.ai_overridden, fromPhoto: !!r.fromPhoto
     };
     saveVerdictsStore();
-    r.barcode = labelCtx.barcode;
+    r.barcode = ctx.barcode;
   }
   addHistory(r);
   var generic = !r.product_name || r.product_name === "Label from a photo" || r.product_name === "Ingredient label check";
-  candidate = makeCandidate(generic ? "Item from a label scan" : r.product_name, "", r.barcode, r.verdict, r.certifier, r.ingredients_text, null, false);
+  candidate = carryCheckInfo(makeCandidate(generic ? "Item from a label scan" : r.product_name, "", r.barcode, r.verdict, r.certifier, r.ingredients_text, null, false), r);
   setMealNote("", null);
   renderCandidate();
   showMealPage("meal-main");
@@ -1902,6 +2222,7 @@ function renderCandidate() {
     '<p style="margin-top:10px">' + pillHtml(c.verdict, true) + "</p>" +
     '<p style="font-size:14.5px; margin-top:8px">Tastes like: ' + esc(tasteText(c)) + "</p>" +
     warn +
+    aiBoxHtml(c) +
     '<div class="row" style="margin-top:14px">' +
     '<span><label class="flabel" for="cand-slot">Meal slot</label>' +
     '<select class="mini-select" id="cand-slot" style="width:100%">' +
@@ -1963,6 +2284,9 @@ function renderBasket() {
   $("basket-empty").hidden = basket.length > 0;
   $("basket-empty").textContent = "Nothing scanned yet. Stand in the " + PLACE_LABELS[mealSettings.place].toLowerCase() + ", set your budget above, and scan the products you're choosing between — mains, sides and drinks.";
   $("btn-build-meal").disabled = basket.length === 0;
+  $("btn-basket-ai").disabled = basket.length === 0 || basketAiBusy;
+  basketAiSeq++;
+  $("basket-ai-review").innerHTML = "";
   updateBasketCount();
   list.innerHTML = basket.map(function (item, i) {
     var reason = exclusionReason(item);
@@ -2392,6 +2716,84 @@ function buildMeal() {
   renderPlan(buildMealPlan(basket, budget, mealSettings.mode));
 }
 $("btn-build-meal").addEventListener("click", buildMeal);
+
+/* Basket AI safety review. The judge only reads ingredient text, so
+   the basket is sent as a plain list of item names, the verdict the
+   app already holds for each, and any ingredients on record. This
+   reviews safety only — meal suggestions still come from the meal
+   builder above, and a failed review changes nothing. */
+var basketAiBusy = false;
+var basketAiSeq = 0;
+function basketReviewText(items) {
+  var lines = [
+    "Meal basket safety review. Judge this shopping basket as a whole for a Muslim in Japan.",
+    "If any item is haram, the basket is haram. Uncertified meat, doubtful additives and items with no ingredients on record must be flagged.",
+    "Items:"
+  ];
+  items.forEach(function (item, i) {
+    lines.push((i + 1) + ". " + (item.name || "Unnamed item") +
+      (item.brand ? " (" + item.brand + ")" : "") +
+      " — app verdict: " + (VERDICTS[item.verdict] ? VERDICTS[item.verdict].label : item.verdict) +
+      (item.certifier ? ", certifier on record: " + item.certifier : "") +
+      " — ingredients: " + (item.ingredients && item.ingredients.trim() ? item.ingredients.trim() : "not recorded"));
+  });
+  return lines.join("\n").slice(0, 12000);
+}
+function reviewBasketWithAi() {
+  if (!basket.length || basketAiBusy) return;
+  var items = basket.slice();
+  var seq = ++basketAiSeq;
+  var btn = $("btn-basket-ai");
+  var box = $("basket-ai-review");
+  basketAiBusy = true;
+  btn.disabled = true;
+  btn.textContent = "Reviewing basket with AI…";
+  box.innerHTML = '<p class="hint" style="margin-top:0">Sending the basket list to the AI checker…</p>';
+  callHalalJudge({ text: basketReviewText(items) }, 25000)
+    .then(function (ai) {
+      if (seq !== basketAiSeq) return;
+      // Safety floor from the verdicts already in the app: the AI
+      // cannot clear a haram / meat / doubtful item, and a basket
+      // holding an unchecked item is never called clean.
+      var strictest = "clean";
+      var anyUnknown = false;
+      items.forEach(function (item) {
+        if (item.verdict === "unknown") anyUnknown = true;
+        var v = item.verdict === "certified" ? "clean" : item.verdict;
+        if ((AI_VERDICT_SEVERITY[v] || 0) > (AI_VERDICT_SEVERITY[strictest] || 0)) strictest = v;
+      });
+      var r = { verdict: strictest, certifier: null };
+      applyAiToResult(r, ai);
+      if ((AI_VERDICT_SEVERITY[strictest] || 0) > (AI_VERDICT_SEVERITY[r.verdict] || 0)) {
+        r.verdict = strictest;
+        r.check_method = "ai_rules";
+        r.ai_overridden = true;
+      }
+      if (anyUnknown && r.verdict === "clean") {
+        r.verdict = "unknown";
+        r.check_method = "ai_rules";
+        r.ai_overridden = true;
+      }
+      var m = VERDICTS[r.verdict];
+      box.innerHTML =
+        '<div class="verdict-banner" style="background:' + m.bg + ';margin-bottom:0"><span class="medal" style="color:' + m.color + '">' + ICONS[r.verdict] +
+        '</span><span><span class="vlabel" style="color:' + m.color + '">' + esc(m.label) + '</span>' +
+        '<span class="vshort">Basket safety review — ' + items.length + (items.length === 1 ? " item" : " items") + "</span></span></div>" +
+        aiBoxHtml(r) +
+        '<p class="hint">Safety review only. Your meal suggestion still comes from “Build my meal”, certified items keep their own certifier’s listing, and items left out of a meal stay left out.</p>';
+    })
+    .catch(function () {
+      if (seq !== basketAiSeq) return;
+      box.innerHTML = '<div class="warn-box">The AI review couldn’t be reached. Your basket and meal suggestions are unchanged — the verdict already shown on each item still applies.</div>';
+    })
+    .then(function () {
+      basketAiBusy = false;
+      btn.textContent = "AI safety review of basket";
+      btn.disabled = basket.length === 0;
+    });
+}
+$("btn-basket-ai").addEventListener("click", reviewBasketWithAi);
+
 
 /* ---------------- Sources tab ---------------- */
 var CERTIFIED = CATALOG.filter(function (r) { return r.v === "certified"; });
